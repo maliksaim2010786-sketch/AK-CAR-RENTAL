@@ -111,6 +111,10 @@ export default function App() {
     loadPublicCatalog();
   }, [loadPublicCatalog]);
 
+  useEffect(() => {
+    document.title = `${siteConfig.brandName} — ${siteConfig.tagline}`;
+  }, [siteConfig.brandName, siteConfig.tagline]);
+
   const navigateTo = useCallback((page: PageId) => {
     setActivePage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });

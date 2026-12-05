@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from '../src/data/siteConfigDefault.ts';
 import type {
@@ -42,11 +43,16 @@ interface DatabaseSchema {
   inquiries: Inquiry[];
   customers: StoredCustomer[];
   adminPasswordHash: string | null;
+  sessionSecret?: string;
   siteConfig: SiteConfig;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DATA_FILE = path.join(DATA_DIR, 'royal-drive-db.json');
+const IS_VERCEL = Boolean(process.env.VERCEL);
+const DEFAULT_DATA_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'royal-drive-data')
+  : path.resolve(process.cwd(), 'data');
+let activeDataDir = DEFAULT_DATA_DIR;
+let activeDataFile = path.join(activeDataDir, 'royal-drive-db.json');
 
 function toISO(dateStr: string, timeStr: string): string {
   const safeTime = /^\d{2}:\d{2}$/.test(timeStr) ? timeStr : '10:00';
@@ -414,54 +420,112 @@ const SEED_INQUIRIES: Inquiry[] = [
   },
 ];
 
+function createInitialDb(): DatabaseSchema {
+  return {
+    vehicles: SEED_VEHICLES,
+    bookings: createSeedBookings(),
+    inquiries: SEED_INQUIRIES,
+    customers: [],
+    adminPasswordHash: null,
+    sessionSecret: crypto.randomBytes(32).toString('hex'),
+    siteConfig: DEFAULT_SITE_CONFIG,
+  };
+}
+
+function writeDbFile(filePath: string, data: DatabaseSchema): void {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const tempPath = `${filePath}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf-8');
+  fs.renameSync(tempPath, filePath);
+}
+
 function ensureDatabase(): DatabaseSchema {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(DATA_FILE)) {
-    const initial: DatabaseSchema = {
-      vehicles: SEED_VEHICLES,
-      bookings: createSeedBookings(),
-      inquiries: SEED_INQUIRIES,
-      customers: [],
-      adminPasswordHash: null,
-      siteConfig: DEFAULT_SITE_CONFIG,
-    };
-    fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), 'utf-8');
-    return initial;
-  }
-  const raw = fs.readFileSync(DATA_FILE, 'utf-8');
-  const parsed = JSON.parse(raw) as DatabaseSchema;
-  let mutated = false;
-  parsed.vehicles = parsed.vehicles.map((v) => {
-    if (v.image === 'svg:lexus-es') {
-      mutated = true;
-      return { ...v, image: '/src/assets/images/fleet_lexus_es_1796215423089.jpg' };
+  try {
+    if (!fs.existsSync(activeDataDir)) {
+      fs.mkdirSync(activeDataDir, { recursive: true });
     }
-    if (v.image === 'svg:g63-amg') {
-      mutated = true;
-      return { ...v, image: '/src/assets/images/fleet_g63_amg_1796215423327.jpg' };
+    if (!fs.existsSync(activeDataFile)) {
+      const initial = createInitialDb();
+      writeDbFile(activeDataFile, initial);
+      return initial;
     }
-    return v;
-  });
-  if (!parsed.siteConfig) {
-    parsed.siteConfig = DEFAULT_SITE_CONFIG;
-    mutated = true;
-  } else {
-    parsed.siteConfig = { ...DEFAULT_SITE_CONFIG, ...parsed.siteConfig };
+    const raw = fs.readFileSync(activeDataFile, 'utf-8');
+    const parsed = JSON.parse(raw) as DatabaseSchema;
+    let mutated = false;
+    parsed.vehicles = parsed.vehicles.map((v) => {
+      if (v.image === 'svg:lexus-es') {
+        mutated = true;
+        return { ...v, image: '/src/assets/images/fleet_lexus_es_1796215423089.jpg' };
+      }
+      if (v.image === 'svg:g63-amg') {
+        mutated = true;
+        return { ...v, image: '/src/assets/images/fleet_g63_amg_1796215423327.jpg' };
+      }
+      return v;
+    });
+    if (!parsed.siteConfig) {
+      parsed.siteConfig = DEFAULT_SITE_CONFIG;
+      mutated = true;
+    } else {
+      parsed.siteConfig = { ...DEFAULT_SITE_CONFIG, ...parsed.siteConfig };
+    }
+    if (!parsed.sessionSecret) {
+      parsed.sessionSecret = crypto.randomBytes(32).toString('hex');
+      mutated = true;
+    }
+    if (mutated) {
+      writeDbFile(activeDataFile, parsed);
+    }
+    return parsed;
+  } catch {
+    activeDataDir = path.join(os.tmpdir(), 'royal-drive-data');
+    activeDataFile = path.join(activeDataDir, 'royal-drive-db.json');
+    try {
+      if (fs.existsSync(activeDataFile)) {
+        const raw = fs.readFileSync(activeDataFile, 'utf-8');
+        const parsed = JSON.parse(raw) as DatabaseSchema;
+        return {
+          ...createInitialDb(),
+          ...parsed,
+          siteConfig: { ...DEFAULT_SITE_CONFIG, ...(parsed.siteConfig || {}) },
+        };
+      }
+      const initial = createInitialDb();
+      writeDbFile(activeDataFile, initial);
+      return initial;
+    } catch {
+      return createInitialDb();
+    }
   }
-  if (mutated) {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf-8');
-  }
-  return parsed;
 }
 
 let dbCache: DatabaseSchema = ensureDatabase();
 
 function saveDb(): void {
-  const tempPath = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(tempPath, JSON.stringify(dbCache, null, 2), 'utf-8');
-  fs.renameSync(tempPath, DATA_FILE);
+  try {
+    writeDbFile(activeDataFile, dbCache);
+  } catch {
+    activeDataDir = path.join(os.tmpdir(), 'royal-drive-data');
+    activeDataFile = path.join(activeDataDir, 'royal-drive-db.json');
+    try {
+      writeDbFile(activeDataFile, dbCache);
+    } catch {
+      // Keep in-memory state if filesystem is completely read-only
+    }
+  }
+}
+
+export function getSessionSecret(): string {
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret) return envSecret;
+  if (!dbCache.sessionSecret) {
+    dbCache.sessionSecret = crypto.randomBytes(32).toString('hex');
+    saveDb();
+  }
+  return dbCache.sessionSecret;
 }
 
 export function hashPassword(password: string): string {

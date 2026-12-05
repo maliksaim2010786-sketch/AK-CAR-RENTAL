@@ -1,0 +1,656 @@
+{
+  "vehicles": [
+    {
+      "id": "veh-mercedes-s580",
+      "name": "Mercedes-Benz S-Class S580",
+      "brand": "Mercedes-Benz",
+      "modelYear": 2025,
+      "category": "Luxury",
+      "image": "/src/assets/images/hero_royal_mercedes_1796214912910.jpg",
+      "dailyRatePkr": 145000,
+      "monthlyRatePkr": 2950000,
+      "chauffeurFeePerDayPkr": 15000,
+      "transmission": "9G-Tronic Automatic",
+      "fuelType": "V8 Mild Hybrid",
+      "seats": 4,
+      "engine": "4.0L Bi-Turbo V8",
+      "horsepower": "496 hp",
+      "luggage": 3,
+      "color": "Obsidian Black Metallic",
+      "description": "Flagship diplomatic and executive limousine featuring Nappa leather rear executive lounges, Burmester 4D surround acoustics, and active air-suspension.",
+      "features": [
+        "Executive Rear Lounge",
+        "Burmester 4D Audio",
+        "AIRMATIC Suspension",
+        "Ambient Gold Lighting",
+        "Privacy Glass"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi"
+      ],
+      "rentalTypes": [
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-bmw-740i",
+      "name": "BMW 7 Series 740i M Sport",
+      "brand": "BMW",
+      "modelYear": 2025,
+      "category": "Luxury",
+      "image": "/src/assets/images/fleet_bmw_7series_1796214913358.jpg",
+      "dailyRatePkr": 135000,
+      "monthlyRatePkr": 2750000,
+      "chauffeurFeePerDayPkr": 15000,
+      "transmission": "8-Speed Steptronic",
+      "fuelType": "TwinPower Hybrid",
+      "seats": 4,
+      "engine": "3.0L Inline-6 Turbo",
+      "horsepower": "375 hp",
+      "luggage": 3,
+      "color": "Black Sapphire",
+      "description": "Architectural presence meets Whisper-Quiet cabin engineering with Sky Lounge panoramic glass roof and Bowers & Wilkins Diamond audio.",
+      "features": [
+        "Sky Lounge Panoramic Roof",
+        "Executive Lounge Seating",
+        "Bowers & Wilkins Audio",
+        "Adaptive Air Suspension",
+        "Crystal Headlamps"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-audi-a8l",
+      "name": "Audi A8 L Quattro",
+      "brand": "Audi",
+      "modelYear": 2024,
+      "category": "Luxury",
+      "image": "/src/assets/images/fleet_audi_a8_1796214913914.jpg",
+      "dailyRatePkr": 120000,
+      "monthlyRatePkr": 2450000,
+      "chauffeurFeePerDayPkr": 12000,
+      "transmission": "8-Speed Tiptronic",
+      "fuelType": "TFSI Mild Hybrid",
+      "seats": 5,
+      "engine": "3.0L V6 Turbo",
+      "horsepower": "335 hp",
+      "luggage": 3,
+      "color": "Daytona Grey Metallic",
+      "description": "Long-wheelbase German precision with Quattro all-wheel poise, predictive active suspension, and rear matrix LED reading illumination.",
+      "features": [
+        "Quattro All-Wheel Drive",
+        "Valcona Leather Cabin",
+        "Rear Footrest Massage",
+        "4-Zone Climate Control",
+        "Bang & Olufsen 3D"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-range-rover",
+      "name": "Range Rover Autobiography",
+      "brand": "Land Rover",
+      "modelYear": 2025,
+      "category": "SUV",
+      "image": "/src/assets/images/fleet_range_rover_1796214914192.jpg",
+      "dailyRatePkr": 165000,
+      "monthlyRatePkr": 3400000,
+      "chauffeurFeePerDayPkr": 16000,
+      "transmission": "8-Speed AWD Automatic",
+      "fuelType": "Twin-Turbo Hybrid",
+      "seats": 5,
+      "engine": "4.4L Twin-Turbo V8",
+      "horsepower": "523 hp",
+      "luggage": 4,
+      "color": "Santorini Black",
+      "description": "Commanding British luxury engineered equally for Islamabad Diplomatic Enclave arrivals and serene mountain climbs toward Nathia Gali.",
+      "features": [
+        "Terrain Response 2",
+        "Meridian Signature Sound",
+        "Semi-Aniline Leather",
+        "Active Noise Cancellation",
+        "All-Wheel Steering"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Murree & Northern Areas"
+      ],
+      "rentalTypes": [
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-land-cruiser-zx",
+      "name": "Toyota Land Cruiser 300 ZX",
+      "brand": "Toyota",
+      "modelYear": 2025,
+      "category": "SUV",
+      "image": "/src/assets/images/fleet_land_cruiser_1796214913231.jpg",
+      "dailyRatePkr": 95000,
+      "monthlyRatePkr": 1950000,
+      "chauffeurFeePerDayPkr": 10000,
+      "transmission": "10-Speed Direct Shift",
+      "fuelType": "Twin-Turbo Petrol",
+      "seats": 7,
+      "engine": "3.5L V6 Twin-Turbo",
+      "horsepower": "409 hp",
+      "luggage": 5,
+      "color": "Attitude Black Mica",
+      "description": "Pakistan’s definitive expedition and protocol SUV. Effortless across motorway corridors, northern passes, and high-profile convoys.",
+      "features": [
+        "Multi-Terrain Select",
+        "JBL 14-Speaker Audio",
+        "Cool Box Console",
+        "Ventilated Leather Seats",
+        "360° Terrain Monitor"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Murree & Northern Areas",
+        "Peshawar",
+        "Multan"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-lexus-es300h",
+      "name": "Lexus ES 300h Takumi",
+      "brand": "Lexus",
+      "modelYear": 2024,
+      "category": "Executive",
+      "image": "/src/assets/images/fleet_lexus_es_1796215423089.jpg",
+      "dailyRatePkr": 58000,
+      "monthlyRatePkr": 1250000,
+      "chauffeurFeePerDayPkr": 8500,
+      "transmission": "e-CVT Seamless",
+      "fuelType": "Self-Charging Hybrid",
+      "seats": 5,
+      "engine": "2.5L Atkinson Hybrid",
+      "horsepower": "215 hp",
+      "luggage": 3,
+      "color": "Graphite Black",
+      "description": "Refined Japanese craftsmanship delivering silent hybrid efficiency for corporate roadshows, airport transfers, and daily executive commutes.",
+      "features": [
+        "Mark Levinson Audio",
+        "Shimamoku Wood Trim",
+        "Acoustic Laminated Glass",
+        "Lexus Safety System+",
+        "Rear Sunshade"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Multan"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": false
+    },
+    {
+      "id": "veh-mercedes-g63",
+      "name": "Mercedes-AMG G63",
+      "brand": "Mercedes-AMG",
+      "modelYear": 2024,
+      "category": "SUV",
+      "image": "/src/assets/images/fleet_g63_amg_1796215423327.jpg",
+      "dailyRatePkr": 195000,
+      "monthlyRatePkr": 4100000,
+      "chauffeurFeePerDayPkr": 18000,
+      "transmission": "AMG SPEEDSHIFT TCT 9G",
+      "fuelType": "Bi-Turbo Petrol",
+      "seats": 5,
+      "engine": "4.0L Handcrafted AMG V8",
+      "horsepower": "577 hp",
+      "luggage": 4,
+      "color": "Obsidian Matte Black",
+      "description": "Iconic handcrafted AMG powerhouse tailored for grand wedding entrances, VIP protocol escorts, and statement arrivals across major cities.",
+      "features": [
+        "Handcrafted AMG V8",
+        "Designo Diamond Stitch",
+        "Three Differential Locks",
+        "AMG Ride Control",
+        "Side-Exit Performance Exhaust"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi"
+      ],
+      "rentalTypes": [
+        "With Driver",
+        "Daily Rental"
+      ],
+      "status": "available",
+      "featured": false
+    },
+    {
+      "id": "veh-vclass-lounge",
+      "name": "Mercedes-Benz V-Class Executive",
+      "brand": "Mercedes-Benz",
+      "modelYear": 2024,
+      "category": "Chauffeur",
+      "image": "/src/assets/images/service_chauffeur_concierge_1796214914526.jpg",
+      "dailyRatePkr": 105000,
+      "monthlyRatePkr": 2150000,
+      "chauffeurFeePerDayPkr": 12000,
+      "transmission": "9G-Tronic Automatic",
+      "fuelType": "Turbo Diesel",
+      "seats": 6,
+      "engine": "2.0L Turbo",
+      "horsepower": "237 hp",
+      "luggage": 6,
+      "color": "Obsidian Black",
+      "description": "Bespoke mobile boardroom and airport lounge featuring captain chairs, conference seating, onboard Wi-Fi, and dedicated uniformed chauffeur.",
+      "features": [
+        "Captain Lounge Seating",
+        "Conference Folding Table",
+        "Onboard High-Speed Wi-Fi",
+        "Electric Sliding Doors",
+        "Chilled Refreshment Console"
+      ],
+      "locations": [
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi"
+      ],
+      "rentalTypes": [
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": false
+    }
+  ],
+  "bookings": [
+    {
+      "id": "bk-seed-101",
+      "reference": "RD-2026-1041",
+      "vehicleId": "veh-audi-a8l",
+      "vehicleName": "Audi A8 L Quattro",
+      "vehicleCategory": "Luxury",
+      "customerName": "Tariq Mahmood Qureshi",
+      "customerEmail": "tariq.qureshi@corp-example.pk",
+      "customerPhone": "+92 300 8451120",
+      "customerIdNumber": "61101-4829103-1",
+      "isInternational": false,
+      "pickupLocation": "Islamabad",
+      "dropoffLocation": "Islamabad",
+      "pickupDate": "2026-12-07",
+      "pickupTime": "09:00",
+      "returnDate": "2026-12-09",
+      "returnTime": "18:00",
+      "pickupISO": "2026-12-07T09:00:00",
+      "returnISO": "2026-12-09T18:00:00",
+      "rentalType": "With Driver",
+      "specialRequests": "Diplomatic Enclave protocol pass required.",
+      "assignedChauffeur": "Kamran Haider (+92 321 5509182)",
+      "pricing": {
+        "days": 2,
+        "baseRatePkr": 240000,
+        "chauffeurFeePkr": 24000,
+        "intercityFeePkr": 0,
+        "airportFeePkr": 0,
+        "discountPkr": 0,
+        "totalPkr": 264000,
+        "totalUsd": 950
+      },
+      "status": "confirmed",
+      "createdAt": "2026-12-03T10:40:09.980Z"
+    },
+    {
+      "id": "bk-seed-102",
+      "reference": "RD-2026-1042",
+      "vehicleId": "veh-range-rover",
+      "vehicleName": "Range Rover Autobiography",
+      "vehicleCategory": "SUV",
+      "customerName": "Zainab Al-Mansoor",
+      "customerEmail": "zainab.mansoor@global-example.ae",
+      "customerPhone": "+971 50 384 9912",
+      "customerIdNumber": "AE-9048217",
+      "isInternational": true,
+      "pickupLocation": "Islamabad",
+      "dropoffLocation": "Murree & Northern Areas",
+      "pickupDate": "2026-12-10",
+      "pickupTime": "11:00",
+      "returnDate": "2026-12-12",
+      "returnTime": "19:00",
+      "pickupISO": "2026-12-10T11:00:00",
+      "returnISO": "2026-12-12T19:00:00",
+      "rentalType": "Airport Transfer",
+      "flightNumber": "EK 614",
+      "specialRequests": "VIP Meet & Greet at Islamabad International Airport.",
+      "assignedChauffeur": "Bilal Raza (+92 301 8894120)",
+      "pricing": {
+        "days": 2,
+        "baseRatePkr": 330000,
+        "chauffeurFeePkr": 32000,
+        "intercityFeePkr": 28000,
+        "airportFeePkr": 8000,
+        "discountPkr": 0,
+        "totalPkr": 398000,
+        "totalUsd": 1432
+      },
+      "status": "confirmed",
+      "createdAt": "2026-12-04T10:40:09.980Z"
+    }
+  ],
+  "inquiries": [
+    {
+      "id": "inq-seed-1",
+      "name": "Hamza Sheikh",
+      "email": "hamza.sheikh@enterprise.pk",
+      "phone": "+92 321 4401928",
+      "city": "Lahore",
+      "subject": "Corporate Monthly Retainer (3 Sedans)",
+      "message": "Requesting a 3-month corporate chauffeur fleet proposal for visiting board directors in Gulberg & DHA Phase 6.",
+      "status": "new",
+      "createdAt": "2026-12-05T05:40:09.979Z"
+    }
+  ],
+  "customers": [],
+  "adminPasswordHash": null,
+  "siteConfig": {
+    "brandName": "AK CAR Rental Faisalabad",
+    "tagline": "YOUR JOURNEY. OUR PRIORITY.",
+    "logoUrl": "/src/assets/images/brand-logo.png",
+    "showLogoText": true,
+    "accentColor": "#C6A15B",
+    "showIntroAnimation": true,
+    "whatsappNumber": "03117518653",
+    "contactPhone": "+923117518653",
+    "contactEmail": "concierge@royaldrive.pk",
+    "headquartersAddress": "Suite 14, Blue Area, Sector F-6, Islamabad, Pakistan",
+    "footerSummary": "Premier luxury car rental, self-drive flagships, and executive chauffeur dispatch across Islamabad, Lahore, Karachi, and northern Pakistan.",
+    "heroKicker": "Pakistan & International Executive Mobility · Your Journey. Our Priority.",
+    "heroTitle": "DRIVE IN STYLE. ARRIVE IN LUXURY.",
+    "heroDescription": "Experience premium car rentals with comfort, reliability and exceptional service.",
+    "heroPrimaryCta": "Explore Our Fleet",
+    "heroSecondaryCta": "Book Your Ride",
+    "heroImage": "/src/assets/images/hero_royal_mercedes_1796214912910.jpg",
+    "heroMetricOneValue": "7 Cities",
+    "heroMetricOneLabel": "Islamabad · Lahore · Karachi · North",
+    "heroMetricTwoValue": "15 Min",
+    "heroMetricTwoLabel": "Airport & Protocol Dispatch",
+    "fleetSectionKicker": "Curated Automotive Collection",
+    "fleetSectionTitle": "Our Fleet",
+    "experienceKicker": "Bespoke Mobility Standard",
+    "experienceTitle": "Luxury Experience & Chauffeur Services",
+    "experienceDescription": "Whether commanding a self-drive BMW 7 Series or stepping off an international flight into a waiting S-Class, every ROYAL DRIVE dispatch operates on diplomatic timekeeping, uniformed etiquette, and immaculate cabin preparation.",
+    "experienceMainImage": "/src/assets/images/service_chauffeur_concierge_1796214914526.jpg",
+    "experienceSecondaryImageOne": "/src/assets/images/fleet_bmw_7series_1796214913358.jpg",
+    "experienceSecondaryImageTwo": "/src/assets/images/fleet_g63_amg_1796215423327.jpg",
+    "experiencePoints": [
+      {
+        "title": "01. Executive & Diplomatic Chauffeurs",
+        "body": "Bilingual, security-vetted drivers trained in protocol convoys, route contingency, and discretion."
+      },
+      {
+        "title": "02. Flight-Tracked Airport Transfers",
+        "body": "Automated arrival monitoring at Islamabad (ISB), Lahore (LHE), and Karachi (KHI) with 60 minutes complimentary wait time."
+      },
+      {
+        "title": "03. Curated Self-Drive Privilege",
+        "body": "Seamless digital onboarding with Pakistani CNIC or international passport and driving permit."
+      }
+    ],
+    "destinationsKicker": "Across Pakistan",
+    "destinationsTitle": "Popular Destinations",
+    "destinations": [
+      {
+        "city": "Islamabad",
+        "subtitle": "Diplomatic Enclave & Margalla Foothills",
+        "detail": "ISB International Airport meet-and-greet with 15-minute tarmac protocol dispatch.",
+        "image": "/src/assets/images/dest_islamabad_margalla_1796215424319.jpg"
+      },
+      {
+        "city": "Lahore",
+        "subtitle": "Gulberg Boulevard & DHA Executive District",
+        "detail": "Flagship Mercedes-Benz & BMW 7 Series arrivals for corporate summits and weddings.",
+        "image": "/src/assets/images/dest_lahore_royal_1796215423979.jpg"
+      },
+      {
+        "city": "Karachi",
+        "subtitle": "Clifton Seafront & I.I. Chundrigar Hub",
+        "detail": "24/7 executive chauffeur precision from Jinnah International Airport.",
+        "image": "/src/assets/images/dest_karachi_clifton_1796215425472.jpg"
+      },
+      {
+        "city": "Murree & Northern Areas",
+        "subtitle": "Nathia Gali, Hunza & Alpine Passes",
+        "detail": "Land Cruiser 300 ZX and Range Rover Autobiography prepared for mountain elevation.",
+        "image": "/src/assets/images/dest_northern_hunza_1796215425086.jpg"
+      }
+    ],
+    "whyChooseKicker": "The Royal Standard",
+    "whyChooseTitle": "Why Choose Us",
+    "whyChooseSubtext": "Zero broker middlemen. Every vehicle is owned, maintained, and dispatched directly by ROYAL DRIVE.",
+    "whyChooseImage": "/src/assets/images/fleet_range_rover_1796214914192.jpg",
+    "whyChoosePillars": [
+      {
+        "index": "01",
+        "title": "Verified Fleet Integrity",
+        "body": "Every vehicle undergoes a 42-point mechanical, tire, and cabin sterilization audit prior to handover."
+      },
+      {
+        "index": "02",
+        "title": "Zero Hidden Surprises",
+        "body": "Server-locked tariffs in PKR and USD with clear chauffeur, airport, and intercity breakdowns upfront."
+      },
+      {
+        "index": "03",
+        "title": "International Guest Ready",
+        "body": "Dedicated concierge support for overseas Pakistanis, diplomats, and international executives."
+      },
+      {
+        "index": "04",
+        "title": "Nationwide Command",
+        "body": "Active dispatch hubs across Islamabad, Lahore, Karachi, and northern highland routes 24/7."
+      }
+    ],
+    "reviewsKicker": "Verified Client Impressions",
+    "reviewsTitle": "Customer Reviews",
+    "testimonials": [
+      {
+        "quote": "Our visiting European board required four identical obsidian sedans across Islamabad and Lahore for five days. Every chauffeur arrived 20 minutes early in immaculate attire.",
+        "name": "Faisal Zaman Khan",
+        "role": "Managing Partner, Frontier Capital Advisory",
+        "route": "Islamabad — Lahore Corporate Roadshow"
+      },
+      {
+        "quote": "Flying into Islamabad from Dubai with family, having a Range Rover Autobiography waiting curbside with chilled refreshments turned a long journey into effortless comfort.",
+        "name": "Dr. Ayesha Siddiqui",
+        "role": "Consultant Surgeon, Dubai & London",
+        "route": "ISB Airport Transfer to Nathia Gali"
+      },
+      {
+        "quote": "Transparent USD billing, verified passport onboarding, and a factory-fresh BMW 7 Series made ROYAL DRIVE our permanent mobility partner in Pakistan.",
+        "name": "Henrik Lindqvist",
+        "role": "Regional Director, Nordic Infrastructure Group",
+        "route": "Karachi & Islamabad Executive Retainer"
+      }
+    ],
+    "contactKicker": "24/7 Private Desk",
+    "contactTitle": "Contact Us",
+    "contactDescription": "Arrange multi-vehicle diplomatic convoys, corporate monthly retainers, wedding fleet processions, or private airport meet-and-greets across Pakistan.",
+    "aboutKicker": "Our Heritage & Standards",
+    "aboutTitle": "About ROYAL DRIVE",
+    "aboutLead": "Founded to bring European flagship fleet discipline to Pakistan’s executive and luxury travel landscape, ROYAL DRIVE operates on one principle: Your Journey. Our Priority.",
+    "aboutBodyOne": "Unlike conventional rental brokers, ROYAL DRIVE directly owns, maintains, and dispatches every vehicle in its collection. From obsidian Mercedes-Benz S-Class sedans to northern-ready Range Rover Autobiography SUVs, our vehicles never carry commercial decals and undergo dealer-grade diagnostics between every itinerary.",
+    "aboutBodyTwo": "We serve both domestic business leaders and international guests—including visiting diaspora families, diplomatic missions, and multinational executives—with transparent PKR and USD tariffs, digital passport verification, and 24/7 bilingual concierge support.",
+    "aboutImage": "/src/assets/images/fleet_range_rover_1796214914192.jpg",
+    "aboutStats": [
+      {
+        "value": "7",
+        "label": "Major Cities Covered"
+      },
+      {
+        "value": "24/7",
+        "label": "Airport & Roadside Dispatch"
+      },
+      {
+        "value": "42-Pt",
+        "label": "Pre-Trip Inspection"
+      }
+    ],
+    "services": [
+      {
+        "title": "Executive Chauffeur Service",
+        "tag": "With Driver",
+        "image": "/src/assets/images/service_chauffeur_concierge_1796214914526.jpg",
+        "desc": "Uniformed, security-cleared chauffeurs trained in VIP protocol, city route optimization, and discreet hospitality.",
+        "points": [
+          "Complimentary in-cabin Wi-Fi & chilled water",
+          "12-hour daily standby or point-to-point",
+          "Bilingual English & Urdu communication"
+        ]
+      },
+      {
+        "title": "Airport VIP Meet & Greet",
+        "tag": "Airport Transfer",
+        "image": "/src/assets/images/hero_royal_mercedes_1796214912910.jpg",
+        "desc": "Seamless arrivals at Islamabad (ISB), Lahore (LHE), and Karachi (KHI) with real-time flight delay synchronization.",
+        "points": [
+          "Name-board arrival terminal reception",
+          "60 minutes complimentary waiting post-landing",
+          "Luggage assistance & direct hotel/enclave transfer"
+        ]
+      },
+      {
+        "title": "Luxury Self-Drive Rentals",
+        "tag": "Self Drive",
+        "image": "/src/assets/images/fleet_bmw_7series_1796214913358.jpg",
+        "desc": "Take the wheel of our BMW 7 Series, Audi A8 L, Lexus ES, or Land Cruiser 300 ZX with full comprehensive insurance.",
+        "points": [
+          "CNIC or International Driving Permit verified",
+          "Doorstep delivery in Islamabad, Lahore & Karachi",
+          "24/7 roadside replacement guarantee"
+        ]
+      },
+      {
+        "title": "Corporate & Diplomatic Retainers",
+        "tag": "Monthly Rental",
+        "image": "/src/assets/images/fleet_lexus_es_1796215423089.jpg",
+        "desc": "Dedicated long-term fleet leasing for embassies, multinational executives, and visiting delegations.",
+        "points": [
+          "Priority replacement within 90 minutes",
+          "Consolidated monthly corporate invoicing",
+          "Customizable multi-city itinerary coverage"
+        ]
+      }
+    ],
+    "branches": [
+      {
+        "city": "Islamabad",
+        "image": "/src/assets/images/dest_islamabad_margalla_1796215424319.jpg",
+        "address": "Suite 14, Diplomatic & Corporate Plaza, Blue Area, Sector F-6",
+        "airport": "Islamabad International Airport (ISB) — 25 min dispatch",
+        "hours": "Open 24 Hours · 7 Days",
+        "phone": "+92 51 844 7692"
+      },
+      {
+        "city": "Lahore",
+        "image": "/src/assets/images/dest_lahore_royal_1796215423979.jpg",
+        "address": "88-C Main Boulevard, Gulberg III, & DHA Phase 6 Lounge",
+        "airport": "Allama Iqbal International Airport (LHE) — 18 min dispatch",
+        "hours": "Open 24 Hours · 7 Days",
+        "phone": "+92 42 357 7692"
+      },
+      {
+        "city": "Karachi",
+        "image": "/src/assets/images/dest_karachi_clifton_1796215425472.jpg",
+        "address": "Ocean Tower Concierge Desk, Block 9 Clifton",
+        "airport": "Jinnah International Airport (KHI) — 22 min dispatch",
+        "hours": "Open 24 Hours · 7 Days",
+        "phone": "+92 21 358 7692"
+      },
+      {
+        "city": "Murree & Northern Areas",
+        "image": "/src/assets/images/dest_northern_hunza_1796215425086.jpg",
+        "address": "Alpine Protocol Staging Hub, Lower Topa & Nathia Gali Corridor",
+        "airport": "Highland 4x4 Expedition Support (Hunza / Skardu / Swat)",
+        "hours": "06:00 – 23:00 Daily Dispatch",
+        "phone": "+92 300 111 7692"
+      },
+      {
+        "city": "Rawalpindi",
+        "image": "/src/assets/images/fleet_audi_a8_1796214913914.jpg",
+        "address": "Saddar Mall Road Executive Desk",
+        "airport": "Joint Twin-City Dispatch with Islamabad Hub",
+        "hours": "Open 24 Hours · 7 Days",
+        "phone": "+92 51 556 7692"
+      },
+      {
+        "city": "Peshawar & Multan",
+        "image": "/src/assets/images/fleet_land_cruiser_1796214913231.jpg",
+        "address": "University Road Peshawar · Bosan Road Multan",
+        "airport": "Pre-booked Executive & Land Cruiser Fleet",
+        "hours": "By Advance Reservation",
+        "phone": "+92 300 111 7692"
+      }
+    ]
+  }
+}

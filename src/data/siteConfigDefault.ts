@@ -102,6 +102,10 @@ export interface SiteConfig {
 
 export const STUDIO_IMAGE_OPTIONS: Array<{ label: string; url: string }> = [
   {
+    label: 'Brand Logo (AK Car Rental)',
+    url: '/src/assets/images/brand-logo.png',
+  },
+  {
     label: 'Mercedes-Benz S-Class Pavilion (Hero)',
     url: '/src/assets/images/hero_royal_mercedes_1796214912910.jpg',
   },
@@ -152,14 +156,14 @@ export const STUDIO_IMAGE_OPTIONS: Array<{ label: string; url: string }> = [
 ];
 
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  brandName: 'ROYAL DRIVE',
+  brandName: 'AK CAR Rental Faisalabad',
   tagline: 'YOUR JOURNEY. OUR PRIORITY.',
-  logoUrl: '',
+  logoUrl: '/src/assets/images/brand-logo.png',
   showLogoText: true,
   accentColor: '#C6A15B',
   showIntroAnimation: true,
-  whatsappNumber: '923001117692',
-  contactPhone: '+92 300 111 7692',
+  whatsappNumber: '03117518653',
+  contactPhone: '+923117518653',
   contactEmail: 'concierge@royaldrive.pk',
   headquartersAddress: 'Suite 14, Blue Area, Sector F-6, Islamabad, Pakistan',
   footerSummary:

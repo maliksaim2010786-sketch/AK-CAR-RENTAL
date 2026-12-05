@@ -4,6 +4,7 @@ import {
   Car,
   CheckCircle2,
   ClipboardList,
+  Download,
   Edit3,
   KeyRound,
   LayoutTemplate,
@@ -326,7 +327,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (res.ok && data.siteConfig) {
       setSiteDraft(data.siteConfig);
       onSiteConfigChanged(data.siteConfig);
-      showToast('Restored default ROYAL DRIVE copy and imagery.');
+      showToast('Restored default brand copy and imagery.');
+    }
+  };
+
+  const handleExportSiteConfig = () => {
+    if (!siteDraft) return;
+    const blob = new Blob([JSON.stringify(siteDraft, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'site-config.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast('Exported site-config.json.');
+  };
+
+  const handleImportSiteConfig = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !siteDraft) return;
+    setError(null);
+    setSavingSite(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Partial<SiteConfig>;
+      const merged: SiteConfig = { ...siteDraft, ...parsed };
+      const res = await fetch('/api/admin/site-config', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(merged),
+      });
+      const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
+      if (!res.ok || !data.siteConfig) {
+        setError(data.error || 'Could not import website configuration.');
+        return;
+      }
+      setSiteDraft(data.siteConfig);
+      onSiteConfigChanged(data.siteConfig);
+      showToast('Imported and published site configuration.');
+    } catch {
+      setError('Invalid site-config.json file.');
+    } finally {
+      setSavingSite(false);
     }
   };
 
@@ -681,14 +729,41 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 ))}
               </div>
 
-              <button
-                type="button"
-                onClick={handleResetSiteConfig}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-[#A7A7A7] hover:text-white cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restore Defaults</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportSiteConfig}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-white hover:border-[#C6A15B] cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#C6A15B]" />
+                  <span>Export JSON</span>
+                </button>
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-white hover:border-[#C6A15B] cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-[#C6A15B]" />
+                  <span>Import JSON</span>
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleImportSiteConfig}
+                    className="hidden"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleResetSiteConfig}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 text-xs text-[#A7A7A7] hover:text-white cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restore Defaults</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#171A20] border border-[#C6A15B]/25 text-xs text-[#A7A7A7] leading-relaxed">
+              Changes published here save directly to the active host server. Because AI Studio and
+              your Vercel link run on separate servers, use <strong className="text-white">Export JSON</strong>{' '}
+              and <strong className="text-white">Import JSON</strong> (or redeploy updated code) to
+              sync edits between them.
             </div>
 
             {/* 1. Brand & Contact */}
