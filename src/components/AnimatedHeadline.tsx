@@ -20,8 +20,9 @@ export const AnimatedHeadline: React.FC<AnimatedHeadlineProps> = ({
   triggerOnMount = false,
   delay = 0,
 }) => {
-  const words = text.trim().split(/\s+/);
+  const words = text.trim().split(/\s+/).filter(Boolean);
   const Tag = as;
+  const wordStagger = Math.min(0.075, 0.45 / Math.max(words.length, 1));
 
   return (
     <Tag
@@ -47,7 +48,7 @@ export const AnimatedHeadline: React.FC<AnimatedHeadlineProps> = ({
                   })}
               transition={{
                 duration: 0.72,
-                delay: delay + index * 0.075,
+                delay: delay + index * wordStagger,
                 ease: [0.16, 1, 0.3, 1],
               }}
             >

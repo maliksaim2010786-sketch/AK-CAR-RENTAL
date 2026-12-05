@@ -68,11 +68,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             : 'bg-gradient-to-b from-[#090B0E]/88 via-[#090B0E]/45 to-transparent py-5'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between gap-6">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between gap-3 sm:gap-5">
           <button
             type="button"
             onClick={() => handleNav('home')}
-            className="text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C6A15B] rounded"
+            className="text-left min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C6A15B] rounded"
             aria-label={`${siteConfig.brandName} Home`}
           >
             <RoyalLogo
@@ -85,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
 
           <nav
-            className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#A7A7A7]"
+            className="hidden lg:flex items-center gap-5 xl:gap-7 text-sm font-medium text-[#A7A7A7] shrink-0"
             aria-label="Main Navigation"
           >
             {NAV_ITEMS.map((item) => {

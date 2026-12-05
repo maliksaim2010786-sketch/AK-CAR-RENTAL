@@ -18,8 +18,24 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
   onComplete,
 }) => {
   const [visible, setVisible] = useState(true);
-  const letters = brandName.toUpperCase().split('');
-  const lastSpaceIdx = brandName.trim().lastIndexOf(' ');
+
+  const normalizedBrand = (brandName || 'ROYAL DRIVE').trim().toUpperCase();
+  const words = normalizedBrand.split(/\s+/).filter(Boolean);
+  const charCount = normalizedBrand.length;
+  const useSingleWordLetterReveal = words.length <= 1 && charCount <= 14;
+  const letters = normalizedBrand.split('');
+
+  const sizeTrackingClass =
+    charCount <= 14
+      ? 'text-3xl sm:text-5xl md:text-6xl tracking-[0.22em]'
+      : charCount <= 26
+        ? 'text-2xl sm:text-4xl md:text-5xl tracking-[0.12em] sm:tracking-[0.16em]'
+        : 'text-xl sm:text-3xl md:text-4xl tracking-[0.08em] sm:tracking-[0.12em]';
+
+  const wordStagger = Math.min(0.11, 0.55 / Math.max(words.length, 1));
+  const revealCompleteDelay = useSingleWordLetterReveal
+    ? 0.32 + letters.length * 0.045
+    : 0.3 + Math.max(0, words.length - 1) * wordStagger + 0.35;
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,11 +47,11 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
 
     const exitTimer = window.setTimeout(() => {
       setVisible(false);
-    }, 2400);
+    }, 2600);
 
     const finishTimer = window.setTimeout(() => {
       onComplete();
-    }, 3050);
+    }, 3250);
 
     return () => {
       window.clearTimeout(exitTimer);
@@ -55,7 +71,7 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.03 }}
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#090B0E] overflow-hidden select-none"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#090B0E] overflow-hidden select-none px-5"
           aria-label={`${brandName} Introduction`}
         >
           <div
@@ -68,12 +84,12 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
 
           <div className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#C6A15B]/15 to-transparent blur-xl animate-gold-sweep" />
 
-          <div className="relative z-10 flex flex-col items-center px-6 text-center">
+          <div className="relative z-10 flex flex-col items-center w-full max-w-4xl mx-auto text-center">
             <motion.div
-              initial={{ opacity: 0, scale: 0.84 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-              className="mb-7"
+              initial={{ opacity: 0, scale: 0.88, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+              className="mb-6 drop-shadow-[0_12px_32px_rgba(0,0,0,0.6)]"
             >
               <RoyalLogo
                 size="lg"
@@ -84,41 +100,81 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
               />
             </motion.div>
 
-            <div className="overflow-hidden py-1">
-              <div className="flex items-center justify-center font-display text-3xl sm:text-5xl md:text-6xl font-semibold tracking-[0.28em] text-white">
-                {letters.map((char, idx) => (
-                  <motion.span
-                    key={`${char}-${idx}`}
-                    initial={{ opacity: 0, y: 24 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: 0.55,
-                      delay: 0.35 + idx * 0.05,
-                      ease: [0.16, 1, 0.3, 1],
-                    }}
-                    style={
-                      lastSpaceIdx !== -1 && idx > lastSpaceIdx ? { color: accentColor } : undefined
-                    }
-                    className="inline-block"
-                  >
-                    {char === ' ' ? '\u00A0\u00A0' : char}
-                  </motion.span>
-                ))}
+            {useSingleWordLetterReveal ? (
+              <div className="overflow-hidden py-1">
+                <div
+                  className={`flex flex-wrap items-center justify-center font-display font-semibold text-white leading-tight ${sizeTrackingClass}`}
+                >
+                  {letters.map((char, idx) => (
+                    <motion.span
+                      key={`${char}-${idx}`}
+                      initial={{ opacity: 0, y: 22 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.52,
+                        delay: 0.3 + idx * 0.045,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                      className="inline-block"
+                    >
+                      {char === ' ' ? '\u00A0' : char}
+                    </motion.span>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div
+                className={`flex flex-wrap items-center justify-center gap-x-[0.38em] gap-y-2 font-display font-semibold text-white leading-[1.15] [text-wrap:balance] ${sizeTrackingClass}`}
+              >
+                {words.map((word, idx) => {
+                  const isAccent = words.length > 1 && idx === words.length - 1;
+                  return (
+                    <span
+                      key={`${word}-${idx}`}
+                      className="inline-block overflow-hidden pb-1 align-bottom"
+                    >
+                      <motion.span
+                        initial={{ opacity: 0, y: '108%' }}
+                        animate={{ opacity: 1, y: '0%' }}
+                        transition={{
+                          duration: 0.65,
+                          delay: 0.28 + idx * wordStagger,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        style={isAccent ? { color: accentColor } : undefined}
+                        className="inline-block will-change-transform"
+                      >
+                        {word}
+                      </motion.span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
 
             <motion.div
               initial={{ scaleX: 0, opacity: 0 }}
               animate={{ scaleX: 1, opacity: 1 }}
-              transition={{ duration: 0.8, delay: 0.95, ease: [0.16, 1, 0.3, 1] }}
-              className="my-5 h-[1px] w-48 origin-center bg-gradient-to-r from-transparent via-[#C6A15B] to-transparent"
+              transition={{
+                duration: 0.72,
+                delay: Math.min(0.95, revealCompleteDelay),
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              style={{
+                backgroundImage: `linear-gradient(to right, transparent, ${accentColor}, transparent)`,
+              }}
+              className="my-5 h-[1px] w-40 sm:w-52 origin-center"
             />
 
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 1.25, ease: [0.16, 1, 0.3, 1] }}
-              className="font-sans text-xs sm:text-sm tracking-[0.36em] text-[#A7A7A7] uppercase"
+              transition={{
+                duration: 0.65,
+                delay: Math.min(1.15, revealCompleteDelay + 0.18),
+                ease: [0.16, 1, 0.3, 1],
+              }}
+              className="font-sans text-[11px] sm:text-sm tracking-[0.22em] sm:tracking-[0.34em] text-[#A7A7A7] uppercase max-w-xl leading-relaxed"
             >
               {tagline}
             </motion.p>
@@ -127,7 +183,7 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
           <button
             type="button"
             onClick={handleSkip}
-            className="absolute bottom-8 right-8 text-xs tracking-[0.2em] uppercase text-[#A7A7A7] hover:text-[#C6A15B] transition-colors cursor-pointer"
+            className="absolute bottom-7 right-7 text-xs tracking-[0.2em] uppercase text-[#A7A7A7] hover:text-[#C6A15B] transition-colors cursor-pointer"
           >
             Enter Site
           </button>

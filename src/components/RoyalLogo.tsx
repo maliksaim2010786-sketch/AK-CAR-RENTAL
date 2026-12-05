@@ -27,21 +27,33 @@ export const RoyalLogo: React.FC<RoyalLogoProps> = ({
         ? 'h-14 sm:h-16 max-w-[260px]'
         : 'h-8 sm:h-9 max-w-[170px]';
 
+  const trimmedName = brandName.trim();
+  const isLongName = trimmedName.length > 16;
+  const isVeryLongName = trimmedName.length > 26;
+
   const textSize =
     size === 'sm'
-      ? 'text-base tracking-[0.2em]'
+      ? isLongName
+        ? 'text-xs sm:text-sm tracking-[0.12em]'
+        : 'text-base tracking-[0.2em]'
       : size === 'lg'
-        ? 'text-2xl sm:text-3xl tracking-[0.28em]'
-        : 'text-lg tracking-[0.22em]';
+        ? isLongName
+          ? 'text-xl sm:text-2xl tracking-[0.16em]'
+          : 'text-2xl sm:text-3xl tracking-[0.28em]'
+        : isVeryLongName
+          ? 'text-xs sm:text-sm tracking-[0.08em] sm:tracking-[0.12em]'
+          : isLongName
+            ? 'text-xs sm:text-sm md:text-base tracking-[0.1em] sm:tracking-[0.14em]'
+            : 'text-lg tracking-[0.22em]';
 
-  const parts = brandName.trim().split(/\s+/);
-  const firstPart = parts.length > 1 ? parts.slice(0, -1).join(' ') : brandName;
+  const parts = trimmedName.split(/\s+/);
+  const firstPart = parts.length > 1 ? parts.slice(0, -1).join(' ') : trimmedName;
   const lastPart = parts.length > 1 ? parts[parts.length - 1] : '';
   const hasCustomLogo = Boolean(logoUrl && logoUrl.trim());
 
   return (
     <span
-      className={`inline-flex items-center gap-3 select-none whitespace-nowrap shrink-0 ${className}`}
+      className={`inline-flex items-center ${isLongName ? 'gap-2.5' : 'gap-3'} select-none whitespace-nowrap min-w-0 max-w-full ${className}`}
     >
       {hasCustomLogo ? (
         <img
@@ -76,7 +88,9 @@ export const RoyalLogo: React.FC<RoyalLogoProps> = ({
         </svg>
       )}
       {showWordmark && (!hasCustomLogo || showLogoText) && (
-        <span className={`font-display font-semibold text-white uppercase ${textSize}`}>
+        <span
+          className={`font-display font-semibold text-white uppercase truncate ${textSize}`}
+        >
           {firstPart}
           {lastPart ? (
             <>
