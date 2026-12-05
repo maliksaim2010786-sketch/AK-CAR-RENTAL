@@ -1,0 +1,6 @@
+{
+  "name": "ROYAL DRIVE",
+  "description": "Luxury Car Rental, Self-Drive & Executive Chauffeur Services across Pakistan and for international travelers. Your Journey. Our Priority.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
