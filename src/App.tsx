@@ -14,7 +14,13 @@ import { VehicleDetailModal } from './components/VehicleDetailModal.tsx';
 import { PAKISTAN_LOCATIONS, RENTAL_TYPES, SEED_VEHICLES } from './data/fleetSeed.ts';
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from './data/siteConfigDefault.ts';
 import { auth, isVerifiedAdminUser, signOutFirebaseAdmin } from './firebase.ts';
-import { subscribeLiveSiteConfig, subscribeLiveVehicles } from './lib/firestoreSync.ts';
+import {
+  fetchLiveSiteConfigFast,
+  fetchLiveVehiclesFast,
+  mergeSiteConfigWithDefaults,
+  subscribeLiveSiteConfig,
+  subscribeLiveVehicles,
+} from './lib/firestoreSync.ts';
 import { getOffsetDate } from './lib/format.ts';
 import type {
   AvailableVehicleResult,
@@ -81,7 +87,6 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<CustomerUser | null>(null);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [firebaseAdminUser, setFirebaseAdminUser] = useState<User | null>(null);
-  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
 
   const cloudSiteLoadedRef = useRef(false);
   const cloudVehiclesLoadedRef = useRef(false);
@@ -91,48 +96,66 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseAdminUser(isVerifiedAdminUser(user) ? user : null);
-      setFirebaseAuthReady(true);
     });
     return unsubscribe;
   }, []);
 
-  const mergeSiteConfig = useCallback((incoming?: Partial<SiteConfig>): SiteConfig => {
-    return {
-      ...DEFAULT_SITE_CONFIG,
-      ...(incoming || {}),
-      customRooms: Array.isArray(incoming?.customRooms)
-        ? incoming.customRooms
-        : DEFAULT_SITE_CONFIG.customRooms,
-      videos: Array.isArray(incoming?.videos) ? incoming.videos : DEFAULT_SITE_CONFIG.videos,
-      animations: {
-        ...DEFAULT_SITE_CONFIG.animations,
-        ...(incoming?.animations || {}),
-      },
-    };
-  }, []);
+  const mergeSiteConfig = useCallback(
+    (incoming?: Partial<SiteConfig>): SiteConfig => mergeSiteConfigWithDefaults(incoming),
+    []
+  );
 
+  // Instant REST hydrate + live real-time Firestore listeners (never wait for Auth!)
   useEffect(() => {
-    if (!firebaseAuthReady) return;
+    let active = true;
+
+    const refreshFromCloudRest = () => {
+      void fetchLiveSiteConfigFast().then((liveCfg) => {
+        if (active && liveCfg) {
+          cloudSiteLoadedRef.current = true;
+          setSiteConfig(liveCfg);
+        }
+      });
+      void fetchLiveVehiclesFast().then((liveVehicles) => {
+        if (active && liveVehicles?.length) {
+          cloudVehiclesLoadedRef.current = true;
+          setVehicles(liveVehicles);
+        }
+      });
+    };
+
+    refreshFromCloudRest();
+
     const unsubSite = subscribeLiveSiteConfig((liveCfg) => {
       cloudSiteLoadedRef.current = true;
-      setSiteConfig(mergeSiteConfig(liveCfg));
+      setSiteConfig(mergeSiteConfigWithDefaults(liveCfg));
     });
     const unsubVehicles = subscribeLiveVehicles((liveVehicles) => {
       cloudVehiclesLoadedRef.current = true;
       setVehicles(liveVehicles);
     });
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshFromCloudRest();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
+      active = false;
       unsubSite();
       unsubVehicles();
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [firebaseAuthReady, mergeSiteConfig]);
+  }, []);
 
   const loadPublicCatalog = useCallback(async () => {
     try {
       const [metaRes, fleetRes, siteRes] = await Promise.all([
-        fetch('/api/meta'),
-        fetch('/api/vehicles'),
-        fetch('/api/site-config'),
+        fetch('/api/meta', { cache: 'no-store' }),
+        fetch('/api/vehicles', { cache: 'no-store' }),
+        fetch('/api/site-config', { cache: 'no-store' }),
       ]);
       if (metaRes.ok) {
         const meta = (await metaRes.json()) as {
@@ -144,11 +167,13 @@ export default function App() {
       }
       if (fleetRes.ok && !cloudVehiclesLoadedRef.current) {
         const fleet = (await fleetRes.json()) as { vehicles?: Vehicle[] };
-        if (fleet.vehicles) setVehicles(fleet.vehicles);
+        if (fleet.vehicles && !cloudVehiclesLoadedRef.current) {
+          setVehicles(fleet.vehicles);
+        }
       }
       if (siteRes.ok && !cloudSiteLoadedRef.current) {
         const cfgData = (await siteRes.json()) as { siteConfig?: SiteConfig };
-        if (cfgData.siteConfig) {
+        if (cfgData.siteConfig && !cloudSiteLoadedRef.current) {
           setSiteConfig(mergeSiteConfig(cfgData.siteConfig));
         }
       }

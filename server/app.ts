@@ -120,6 +120,7 @@ export function createApiApp(): express.Express {
 
   // Public metadata & locations
   app.get('/api/meta', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({
       locations: PAKISTAN_LOCATIONS,
       rentalTypes: RENTAL_TYPES,
@@ -129,11 +130,13 @@ export function createApiApp(): express.Express {
 
   // Public editable Website CMS Config
   app.get('/api/site-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({ siteConfig: getSiteConfig() });
   });
 
   // Full public fleet listing
   app.get('/api/vehicles', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.json({ vehicles: getAllVehicles() });
   });
 

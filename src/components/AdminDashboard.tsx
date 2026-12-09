@@ -133,21 +133,21 @@ async function readResizedImageFile(
 
     const usePng = preferPng && file.type === 'image/png';
     if (usePng) {
-      let out = renderAt(Math.min(maxDimension, 420), 'image/png');
-      if (out.length <= 185_000) return out;
-      out = renderAt(260, 'image/png');
-      if (out.length <= 185_000) return out;
+      let out = renderAt(Math.min(maxDimension, 320), 'image/png');
+      if (out.length <= 115_000) return out;
+      out = renderAt(220, 'image/png');
+      if (out.length <= 115_000) return out;
     }
 
-    let dim = Math.min(maxDimension, 960);
-    let quality = 0.8;
+    let dim = Math.min(maxDimension, 760);
+    let quality = 0.78;
     let out = renderAt(dim, 'image/webp', quality);
     if (!out.startsWith('data:image/webp')) {
       out = renderAt(dim, 'image/jpeg', quality);
     }
-    while (out.length > 185_000 && dim >= 320) {
+    while (out.length > 95_000 && dim >= 280) {
       dim = Math.round(dim * 0.78);
-      quality = Math.max(0.55, quality - 0.1);
+      quality = Math.max(0.5, quality - 0.1);
       out = renderAt(dim, 'image/jpeg', quality);
     }
     return out;
@@ -500,7 +500,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     try {
       const user = await signInAdminWithGoogle();
       onCloudAdminChanged(user);
-      showToast('Google Cloud Sync connected. Publishing will now update AI Studio and Vercel live.');
+
+      // Immediately push current unsaved draft & fleet to Firestore so Vercel syncs right away
+      const pushTasks: Promise<unknown>[] = [];
+      if (siteDraft) {
+        pushTasks.push(publishSiteConfigToCloud(siteDraft));
+      }
+      if (vehicles.length > 0) {
+        pushTasks.push(syncAllVehiclesToCloud(vehicles));
+      }
+      if (pushTasks.length > 0) {
+        await Promise.all(pushTasks);
+      }
+
+      showToast(
+        'Cloud Sync connected & published! Your Vercel link now has your latest changes.'
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not connect Google Cloud Sync.'
@@ -528,42 +543,47 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!siteDraft) return;
     setSavingSite(true);
     setError(null);
+    const normalizedDraft = normalizeSiteConfigDraft(siteDraft);
+    // Update live app preview immediately
+    setSiteDraft(normalizedDraft);
+    onSiteConfigChanged(normalizedDraft);
+
     try {
-      let nextCfg = siteDraft;
-      if (adminToken) {
-        const res = await fetch('/api/admin/site-config', {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${adminToken}`,
-          },
-          body: JSON.stringify(siteDraft),
-        });
-        const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
-        if (!res.ok || !data.siteConfig) {
-          if (!hasCloudSync) {
-            setError(data.error || 'Failed to publish website changes.');
-            return;
-          }
-        } else {
-          nextCfg = data.siteConfig;
-        }
+      const localTask = adminToken
+        ? fetch('/api/admin/site-config', {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${adminToken}`,
+            },
+            body: JSON.stringify(normalizedDraft),
+          })
+            .then(async (res) => {
+              const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
+              return { ok: res.ok, data };
+            })
+            .catch(() => ({ ok: false, data: { error: 'Local server unavailable.' } }))
+        : Promise.resolve(null);
+
+      const cloudTask = hasCloudSync
+        ? publishSiteConfigToCloud(normalizedDraft)
+        : Promise.resolve();
+
+      const [localResult] = await Promise.all([localTask, cloudTask]);
+
+      if (localResult && !localResult.ok && !hasCloudSync) {
+        setError(localResult.data.error || 'Failed to publish website changes.');
+        return;
       }
 
-      if (hasCloudSync) {
-        await publishSiteConfigToCloud(nextCfg);
-      }
-
-      setSiteDraft(normalizeSiteConfigDraft(nextCfg));
-      onSiteConfigChanged(normalizeSiteConfigDraft(nextCfg));
       showToast(
         hasCloudSync
-          ? 'Published live to Cloud — AI Studio and your Vercel link updated immediately!'
-          : 'Saved on this host only. Click "Connect Google Cloud Sync" to push live to Vercel.'
+          ? 'Published live to Cloud in real time — Vercel updated immediately!'
+          : 'Saved locally only. Click "Connect & Push to Vercel" below to send live to Vercel.'
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Network error while saving website configuration.'
+        err instanceof Error ? err.message : 'Network error while publishing website changes.'
       );
     } finally {
       setSavingSite(false);
@@ -572,24 +592,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleResetSiteConfig = async () => {
     setError(null);
+    const normalizedDefault = normalizeSiteConfigDraft(DEFAULT_SITE_CONFIG);
     try {
-      let nextCfg = DEFAULT_SITE_CONFIG;
-      if (adminToken) {
-        const res = await fetch('/api/admin/site-config/reset', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${adminToken}` },
-        });
-        const data = (await res.json()) as { siteConfig?: SiteConfig };
-        if (res.ok && data.siteConfig) {
-          nextCfg = data.siteConfig;
-        }
-      }
-      const normalizedReset = normalizeSiteConfigDraft(nextCfg);
-      if (hasCloudSync) {
-        await publishSiteConfigToCloud(normalizedReset);
-      }
-      setSiteDraft(normalizedReset);
-      onSiteConfigChanged(normalizedReset);
+      const localTask = adminToken
+        ? fetch('/api/admin/site-config/reset', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${adminToken}` },
+          })
+            .then(async (res) => {
+              const data = (await res.json()) as { siteConfig?: SiteConfig };
+              return res.ok && data.siteConfig ? data.siteConfig : null;
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
+
+      const cloudTask = hasCloudSync
+        ? publishSiteConfigToCloud(normalizedDefault)
+        : Promise.resolve();
+
+      const [localCfg] = await Promise.all([localTask, cloudTask]);
+      const finalCfg = normalizeSiteConfigDraft(localCfg || normalizedDefault);
+      setSiteDraft(finalCfg);
+      onSiteConfigChanged(finalCfg);
       showToast('Restored default brand copy and imagery.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to reset configuration.');
@@ -619,29 +643,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as Partial<SiteConfig>;
-      let merged: SiteConfig = normalizeSiteConfigDraft({ ...siteDraft, ...parsed });
-      if (adminToken) {
-        const res = await fetch('/api/admin/site-config', {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${adminToken}`,
-          },
-          body: JSON.stringify(merged),
-        });
-        const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
-        if (res.ok && data.siteConfig) {
-          merged = normalizeSiteConfigDraft(data.siteConfig);
-        } else if (!hasCloudSync) {
-          setError(data.error || 'Could not import website configuration.');
-          return;
-        }
+      const merged: SiteConfig = normalizeSiteConfigDraft({ ...siteDraft, ...parsed });
+
+      const localTask = adminToken
+        ? fetch('/api/admin/site-config', {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${adminToken}`,
+            },
+            body: JSON.stringify(merged),
+          })
+            .then(async (res) => {
+              const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
+              return { ok: res.ok, data };
+            })
+            .catch(
+              (): { ok: boolean; data: { siteConfig?: SiteConfig; error?: string } } => ({
+                ok: false,
+                data: { error: 'Import failed on local API.' },
+              })
+            )
+        : Promise.resolve(null);
+
+      const cloudTask = hasCloudSync ? publishSiteConfigToCloud(merged) : Promise.resolve();
+      const [localResult] = await Promise.all([localTask, cloudTask]);
+
+      if (localResult && !localResult.ok && !hasCloudSync) {
+        setError(localResult.data.error || 'Could not import website configuration.');
+        return;
       }
-      if (hasCloudSync) {
-        await publishSiteConfigToCloud(merged);
-      }
-      setSiteDraft(merged);
-      onSiteConfigChanged(merged);
+
+      const finalCfg =
+        localResult?.ok && localResult.data.siteConfig
+          ? normalizeSiteConfigDraft(localResult.data.siteConfig)
+          : merged;
+      setSiteDraft(finalCfg);
+      onSiteConfigChanged(finalCfg);
       showToast('Imported and published site configuration.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid site-config.json file.');
@@ -676,20 +714,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const nextStatus: Vehicle['status'] =
       vehicle.status === 'available' ? 'maintenance' : 'available';
     const updatedVehicle: Vehicle = { ...vehicle, status: nextStatus };
-    if (adminToken) {
-      await fetch(`/api/admin/vehicles/${vehicle.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-    }
-    if (hasCloudSync) {
-      await upsertVehicleToCloud(updatedVehicle);
-    }
     setVehicles((prev) => prev.map((v) => (v.id === vehicle.id ? updatedVehicle : v)));
+
+    const localTask = adminToken
+      ? fetch(`/api/admin/vehicles/${vehicle.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({ status: nextStatus }),
+        }).catch(() => null)
+      : Promise.resolve(null);
+
+    const cloudTask = hasCloudSync ? upsertVehicleToCloud(updatedVehicle) : Promise.resolve();
+    await Promise.all([localTask, cloudTask]);
     onFleetChanged();
   };
 
@@ -697,52 +736,64 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     e.preventDefault();
     if (!editingVehicle) return;
     setError(null);
-    let savedVehicle = editingVehicle;
-    if (adminToken) {
-      const res = await fetch(`/api/admin/vehicles/${editingVehicle.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify(editingVehicle),
-      });
-      const data = (await res.json()) as { vehicle?: Vehicle; error?: string };
-      if (!res.ok) {
-        if (!hasCloudSync) {
-          setError(data.error || 'Could not save vehicle changes.');
-          return;
-        }
-      } else if (data.vehicle) {
-        savedVehicle = data.vehicle;
-      }
-    }
-    if (hasCloudSync) {
-      await upsertVehicleToCloud(savedVehicle);
-    }
-    setVehicles((prev) => prev.map((v) => (v.id === savedVehicle.id ? savedVehicle : v)));
+    const candidate = editingVehicle;
+    setVehicles((prev) => prev.map((v) => (v.id === candidate.id ? candidate : v)));
     setEditingVehicle(null);
+
+    const localTask = adminToken
+      ? fetch(`/api/admin/vehicles/${candidate.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(candidate),
+        })
+          .then(async (res) => {
+            const data = (await res.json()) as { vehicle?: Vehicle; error?: string };
+            return { ok: res.ok, data };
+          })
+          .catch(() => ({ ok: false, data: { error: 'Could not save vehicle locally.' } }))
+      : Promise.resolve(null);
+
+    const cloudTask = hasCloudSync ? upsertVehicleToCloud(candidate) : Promise.resolve();
+    const [localResult] = await Promise.all([localTask, cloudTask]);
+
+    if (localResult && !localResult.ok && !hasCloudSync) {
+      setError(localResult.data.error || 'Could not save vehicle changes.');
+      return;
+    }
     onFleetChanged();
-    showToast('Vehicle details saved live.');
+    showToast(
+      hasCloudSync
+        ? 'Vehicle saved live to Cloud & Vercel!'
+        : 'Vehicle saved locally. Connect Cloud Sync to update Vercel.'
+    );
   };
 
   const handleDeleteVehicle = async (id: string) => {
     setError(null);
-    if (adminToken) {
-      const res = await fetch(`/api/admin/vehicles/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${adminToken}` },
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok && !hasCloudSync) {
-        setError(data.error || 'Could not remove vehicle.');
-        return;
-      }
-    }
-    if (hasCloudSync) {
-      await deleteVehicleFromCloud(id);
-    }
     setVehicles((prev) => prev.filter((v) => v.id !== id));
+
+    const localTask = adminToken
+      ? fetch(`/api/admin/vehicles/${id}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        })
+          .then(async (res) => {
+            const data = (await res.json()) as { error?: string };
+            return { ok: res.ok, data };
+          })
+          .catch(() => ({ ok: false, data: { error: 'Could not remove vehicle locally.' } }))
+      : Promise.resolve(null);
+
+    const cloudTask = hasCloudSync ? deleteVehicleFromCloud(id) : Promise.resolve();
+    const [localResult] = await Promise.all([localTask, cloudTask]);
+
+    if (localResult && !localResult.ok && !hasCloudSync) {
+      setError(localResult.data.error || 'Could not remove vehicle.');
+      return;
+    }
     onFleetChanged();
     showToast('Vehicle removed from fleet.');
   };
@@ -750,7 +801,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    let createdVehicle: Vehicle | null = null;
+    const candidate: Vehicle = {
+      ...newVehicle,
+      id: `veh-${Date.now().toString(36)}`,
+      luggage: 3,
+      color: 'Obsidian Black',
+      features: ['Nappa Leather', 'Climate Control', 'Privacy Glass'],
+      status: 'available',
+      featured: false,
+    };
+
+    if (hasCloudSync) {
+      setVehicles((prev) => [candidate, ...prev]);
+      setShowAddForm(false);
+      setNewVehicle((prev) => ({ ...prev, name: '', brand: '', description: '' }));
+
+      const localTask = adminToken
+        ? fetch('/api/admin/vehicles', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${adminToken}`,
+            },
+            body: JSON.stringify(newVehicle),
+          }).catch(() => null)
+        : Promise.resolve(null);
+
+      await Promise.all([localTask, upsertVehicleToCloud(candidate)]);
+      onFleetChanged();
+      showToast('New vehicle added and synced live to Vercel!');
+      return;
+    }
+
     if (adminToken) {
       const res = await fetch('/api/admin/vehicles', {
         method: 'POST',
@@ -761,34 +843,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         body: JSON.stringify(newVehicle),
       });
       const data = (await res.json()) as { vehicle?: Vehicle; error?: string };
-      if (!res.ok) {
-        if (!hasCloudSync) {
-          setError(data.error || 'Failed to add vehicle.');
-          return;
-        }
-      } else if (data.vehicle) {
-        createdVehicle = data.vehicle;
+      if (!res.ok || !data.vehicle) {
+        setError(data.error || 'Failed to add vehicle.');
+        return;
       }
+      setVehicles((prev) => [data.vehicle!, ...prev]);
+    } else {
+      setVehicles((prev) => [candidate, ...prev]);
     }
-    if (!createdVehicle) {
-      createdVehicle = {
-        ...newVehicle,
-        id: `veh-${Date.now().toString(36)}`,
-        luggage: 3,
-        color: 'Obsidian Black',
-        features: ['Nappa Leather', 'Climate Control', 'Privacy Glass'],
-        status: 'available',
-        featured: false,
-      };
-    }
-    if (hasCloudSync) {
-      await upsertVehicleToCloud(createdVehicle);
-    }
-    setVehicles((prev) => [createdVehicle!, ...prev]);
     setShowAddForm(false);
     setNewVehicle((prev) => ({ ...prev, name: '', brand: '', description: '' }));
     onFleetChanged();
-    showToast('New vehicle added to fleet.');
+    showToast('New vehicle added locally. Connect Cloud Sync to push to Vercel.');
   };
 
   const missingDefaultVehicles = useMemo(
@@ -1126,7 +1192,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
                 hasCloudSync
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                  : 'bg-[#171A20] border-[#C6A15B]/35 text-[#A7A7A7]'
+                  : 'bg-[#171A20] border-[#C6A15B]/45 text-[#A7A7A7]'
               }`}
             >
               <div className="flex items-start gap-2.5 leading-relaxed">
@@ -1140,12 +1206,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <strong className="text-white">Live Cloud Sync Connected</strong> (
                     {firebaseAdminUser?.email}) — Clicking{' '}
                     <strong className="text-white">Publish Website Changes</strong> updates both AI
-                    Studio and your Vercel link immediately.
+                    Studio and your Vercel link instantaneously (~0.3s).
                   </span>
                 ) : (
                   <span>
-                    <strong className="text-white">Connect Google Cloud Sync</strong> so your edits
-                    push directly to your live Vercel link in real time without redeploying.
+                    <strong className="text-white">Important for Vercel Sync:</strong> Connect your
+                    Google account once so backend changes push directly to your Vercel link in less
+                    than 1 second (Passcode alone saves only locally).
                   </span>
                 )}
               </div>
@@ -1158,7 +1225,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
                 >
                   <Cloud className="w-3.5 h-3.5" />
-                  <span>{connectingCloud ? 'Connecting...' : 'Connect Cloud Sync'}</span>
+                  <span>
+                    {connectingCloud ? 'Connecting & Pushing...' : 'Connect & Push to Vercel'}
+                  </span>
                 </button>
               )}
             </div>
