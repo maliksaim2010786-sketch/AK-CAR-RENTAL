@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowLeft,
+  Building2,
   Car,
   CheckCircle2,
   ClipboardList,
+  Cloud,
   Download,
   Edit3,
+  Film,
   KeyRound,
   LayoutTemplate,
   LogOut,
@@ -15,14 +19,36 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   Wrench,
   X,
 } from 'lucide-react';
-import { STUDIO_IMAGE_OPTIONS, type SiteConfig } from '../data/siteConfigDefault.ts';
+import { SEED_VEHICLES } from '../data/fleetSeed.ts';
+import {
+  DEFAULT_ELEMENT_ANIMATION,
+  DEFAULT_SITE_CONFIG,
+  STUDIO_IMAGE_OPTIONS,
+  type AnimationPreset,
+  type AnimationSpeed,
+  type ElementAnimationConfig,
+  type SiteAnimationTarget,
+  type SiteConfig,
+  type SiteCustomRoom,
+  type SiteVideoItem,
+} from '../data/siteConfigDefault.ts';
+import { isVerifiedAdminUser, signInAdminWithGoogle } from '../firebase.ts';
+import {
+  deleteVehicleFromCloud,
+  publishSiteConfigToCloud,
+  syncAllVehiclesToCloud,
+  upsertVehicleToCloud,
+} from '../lib/firestoreSync.ts';
 import { formatDisplayDate, formatMoney } from '../lib/format.ts';
 import { RoyalLogo } from './RoyalLogo.tsx';
+import { SmartAnimatedText, SmartMotionWrapper } from './SmartMotion.tsx';
+import { VideoEmbedPlayer } from './VideoEmbedPlayer.tsx';
 import type {
   Booking,
   BookingStatus,
@@ -33,8 +59,27 @@ import type {
   VehicleCategory,
 } from '../types.ts';
 
+function normalizeSiteConfigDraft(cfg?: Partial<SiteConfig> | null): SiteConfig {
+  return {
+    ...DEFAULT_SITE_CONFIG,
+    ...(cfg || {}),
+    customRooms: Array.isArray(cfg?.customRooms)
+      ? cfg.customRooms
+      : DEFAULT_SITE_CONFIG.customRooms,
+    videos: Array.isArray(cfg?.videos) ? cfg.videos : DEFAULT_SITE_CONFIG.videos,
+    animations: {
+      ...DEFAULT_SITE_CONFIG.animations,
+      ...(cfg?.animations || {}),
+    },
+  };
+}
+
 interface AdminDashboardProps {
-  adminToken: string;
+  adminToken: string | null;
+  initialSiteConfig?: SiteConfig;
+  initialVehicles?: Vehicle[];
+  firebaseAdminUser: FirebaseUser | null;
+  onCloudAdminChanged: (user: FirebaseUser | null) => void;
   currency: CurrencyCode;
   locations: string[];
   rentalTypes: RentalType[];
@@ -73,17 +118,39 @@ async function readResizedImageFile(
       el.onerror = () => reject(new Error('Could not decode image file.'));
       el.src = objectUrl;
     });
-    const scale = Math.min(1, maxDimension / Math.max(img.width, img.height, 1));
-    const width = Math.max(1, Math.round(img.width * scale));
-    const height = Math.max(1, Math.round(img.height * scale));
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas unavailable.');
-    ctx.drawImage(img, 0, 0, width, height);
-    const usePng = preferPng || file.type === 'image/png' || file.type === 'image/webp';
-    return canvas.toDataURL(usePng ? 'image/png' : 'image/jpeg', usePng ? undefined : 0.88);
+    const renderAt = (dim: number, mime: string, quality?: number): string => {
+      const scale = Math.min(1, dim / Math.max(img.width, img.height, 1));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable.');
+      ctx.drawImage(img, 0, 0, width, height);
+      return canvas.toDataURL(mime, quality);
+    };
+
+    const usePng = preferPng && file.type === 'image/png';
+    if (usePng) {
+      let out = renderAt(Math.min(maxDimension, 420), 'image/png');
+      if (out.length <= 185_000) return out;
+      out = renderAt(260, 'image/png');
+      if (out.length <= 185_000) return out;
+    }
+
+    let dim = Math.min(maxDimension, 960);
+    let quality = 0.8;
+    let out = renderAt(dim, 'image/webp', quality);
+    if (!out.startsWith('data:image/webp')) {
+      out = renderAt(dim, 'image/jpeg', quality);
+    }
+    while (out.length > 185_000 && dim >= 320) {
+      dim = Math.round(dim * 0.78);
+      quality = Math.max(0.55, quality - 0.1);
+      out = renderAt(dim, 'image/jpeg', quality);
+    }
+    return out;
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -95,7 +162,7 @@ const ImagePickerField: React.FC<ImagePickerFieldProps> = ({ label, value, onCha
     e.target.value = '';
     if (!file) return;
     try {
-      const dataUrl = await readResizedImageFile(file, 1440, false);
+      const dataUrl = await readResizedImageFile(file, 960, false);
       onChange(dataUrl);
     } catch {
       // Ignore invalid image files
@@ -172,8 +239,135 @@ const ACCENT_PRESETS = [
   { name: 'Emerald Jade', hex: '#34D399' },
 ];
 
+const ANIMATION_PRESET_OPTIONS: Array<{ value: AnimationPreset; label: string }> = [
+  { value: 'none', label: 'No Extra Motion (Default)' },
+  { value: 'letter-wave', label: 'Letter-by-Letter Wave' },
+  { value: 'gold-shimmer', label: 'Luxury Gold Shimmer' },
+  { value: 'float-3d', label: 'Floating 3D Elevation' },
+  { value: 'cinematic-zoom', label: 'Cinematic Reveal Zoom' },
+  { value: 'glow-pulse', label: 'Royal Glow Pulse' },
+  { value: 'slide-sweep', label: 'Smooth Slide Sweep' },
+  { value: 'kinetic-tilt', label: 'Kinetic Hover Tilt' },
+];
+
+const ANIMATION_TARGET_META: Array<{
+  key: SiteAnimationTarget;
+  label: string;
+  hint: string;
+  isText: boolean;
+}> = [
+  { key: 'logo', label: 'Website Logo', hint: 'Navbar, Opening Intro & Footer Emblem', isText: false },
+  { key: 'page', label: 'Full Page Frame', hint: 'Wraps the active website view', isText: false },
+  { key: 'heroKicker', label: 'Hero Top Line (Kicker)', hint: 'Eyebrow line above main hero heading', isText: true },
+  { key: 'heroTitle', label: 'Hero Main Heading', hint: 'Main large hero letters & words', isText: true },
+  { key: 'heroDescription', label: 'Hero Subtitle Line', hint: 'Description paragraph below headline', isText: true },
+  { key: 'fleetTitle', label: 'Fleet Section Heading', hint: 'Heading on Home & Fleet Page', isText: true },
+  { key: 'experienceTitle', label: 'Experience Section Heading', hint: 'Heading on Experience & Services Page', isText: true },
+  { key: 'destinationsTitle', label: 'Destinations Heading', hint: 'Heading on Destinations & Hubs Page', isText: true },
+  { key: 'whyChooseTitle', label: 'Why Choose Us Heading', hint: 'Pillar spotlight section heading', isText: true },
+  { key: 'reviewsTitle', label: 'Customer Reviews Heading', hint: 'Testimonials section heading', isText: true },
+  { key: 'roomsTitle', label: 'Rooms & Suites Heading', hint: 'Custom Rooms section heading', isText: true },
+  { key: 'videosTitle', label: 'Videos Showcase Heading', hint: 'Video gallery section heading', isText: true },
+];
+
+interface AnimationControlFieldsProps {
+  value: ElementAnimationConfig;
+  onChange: (next: ElementAnimationConfig) => void;
+  showLetterToggle?: boolean;
+}
+
+const AnimationControlFields: React.FC<AnimationControlFieldsProps> = ({
+  value,
+  onChange,
+  showLetterToggle = true,
+}) => {
+  const safeVal: ElementAnimationConfig = {
+    ...DEFAULT_ELEMENT_ANIMATION,
+    ...(value || {}),
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1 text-[11px]">
+          <span className="uppercase tracking-wider text-[#A7A7A7]">Motion Style Preset</span>
+          <select
+            value={safeVal.preset}
+            onChange={(e) =>
+              onChange({ ...safeVal, preset: e.target.value as AnimationPreset })
+            }
+            className="h-9 px-2.5 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white focus:border-[#C6A15B] focus:outline-none"
+          >
+            {ANIMATION_PRESET_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1 text-[11px]">
+          <span className="uppercase tracking-wider text-[#A7A7A7]">Animation Speed</span>
+          <select
+            value={safeVal.speed}
+            onChange={(e) =>
+              onChange({ ...safeVal, speed: e.target.value as AnimationSpeed })
+            }
+            className="h-9 px-2.5 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white focus:border-[#C6A15B] focus:outline-none"
+          >
+            <option value="slow">Slow &amp; Regal</option>
+            <option value="normal">Normal Smooth</option>
+            <option value="fast">Fast &amp; Crisp</option>
+          </select>
+        </label>
+      </div>
+
+      <label className="flex flex-col gap-1 text-[11px]">
+        <span className="uppercase tracking-wider text-[#A7A7A7]">
+          Paste Animation Link (Lottie .json, .mp4, .webm, .gif, or URL)
+        </span>
+        <input
+          type="text"
+          value={safeVal.animationUrl}
+          onChange={(e) => onChange({ ...safeVal, animationUrl: e.target.value })}
+          placeholder="https://assets.lottiefiles.com/.../animation.json or https://.../effect.mp4"
+          className="w-full h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white focus:border-[#C6A15B] focus:outline-none"
+        />
+      </label>
+
+      <div className="flex flex-wrap items-center gap-4 pt-1">
+        {showLetterToggle && (
+          <label className="inline-flex items-center gap-2 text-xs text-white cursor-pointer">
+            <input
+              type="checkbox"
+              checked={safeVal.applyToLetters}
+              onChange={(e) => onChange({ ...safeVal, applyToLetters: e.target.checked })}
+              className="accent-[#C6A15B]"
+            />
+            <span>Animate Each Letter</span>
+          </label>
+        )}
+
+        <label className="inline-flex items-center gap-2 text-xs text-[#DEC084] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={safeVal.stripSourceWords !== false}
+            onChange={(e) => onChange({ ...safeVal, stripSourceWords: e.target.checked })}
+            className="accent-[#C6A15B]"
+          />
+          <span>Remove Foreign Words from Link (Use Website Text &amp; Logo Only)</span>
+        </label>
+      </div>
+    </div>
+  );
+};
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   adminToken,
+  initialSiteConfig,
+  initialVehicles,
+  firebaseAdminUser,
+  onCloudAdminChanged,
   currency,
   locations,
   rentalTypes,
@@ -182,11 +376,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onFleetChanged,
   onSiteConfigChanged,
 }) => {
+  const hasCloudSync = isVerifiedAdminUser(firebaseAdminUser);
+  const [connectingCloud, setConnectingCloud] = useState(false);
   const [section, setSection] = useState<
     'studio' | 'bookings' | 'fleet' | 'inquiries' | 'security'
   >('studio');
   const [studioTab, setStudioTab] = useState<
-    'brand' | 'hero' | 'experience' | 'destinations' | 'reviews' | 'pages'
+    | 'brand'
+    | 'hero'
+    | 'experience'
+    | 'destinations'
+    | 'reviews'
+    | 'rooms'
+    | 'videos'
+    | 'animations'
+    | 'pages'
   >('brand');
 
   const [loading, setLoading] = useState(true);
@@ -223,7 +427,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     transmission: '8-Speed Automatic',
     fuelType: 'Hybrid',
     description: '',
-    locations: ['Islamabad', 'Lahore', 'Karachi'],
+    locations: ['Faisalabad', 'Islamabad', 'Lahore', 'Karachi'],
     rentalTypes: ['Self Drive', 'With Driver', 'Airport Transfer', 'Daily Rental'] as RentalType[],
   });
 
@@ -240,40 +444,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/overview', {
-        headers: { Authorization: `Bearer ${adminToken}` },
+      if (adminToken) {
+        const res = await fetch('/api/admin/overview', {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        if (res.status === 401 && !hasCloudSync) {
+          onLogout();
+          return;
+        }
+        if (res.ok) {
+          const data = (await res.json()) as {
+            vehicles: Vehicle[];
+            bookings: Booking[];
+            inquiries: Inquiry[];
+            siteConfig: SiteConfig;
+            metrics: AdminMetrics;
+          };
+          setVehicles(initialVehicles?.length ? initialVehicles : data.vehicles);
+          setBookings(data.bookings);
+          setInquiries(data.inquiries);
+          setSiteDraft(normalizeSiteConfigDraft(initialSiteConfig || data.siteConfig));
+          setMetrics(data.metrics);
+          return;
+        }
+      }
+
+      const fallbackVehicles = initialVehicles?.length ? initialVehicles : [];
+      const fallbackConfig = normalizeSiteConfigDraft(initialSiteConfig);
+      setVehicles(fallbackVehicles);
+      setSiteDraft(fallbackConfig);
+      setMetrics({
+        totalFleet: fallbackVehicles.length,
+        availableVehicles: fallbackVehicles.filter((v) => v.status === 'available').length,
+        maintenanceVehicles: fallbackVehicles.filter((v) => v.status !== 'available').length,
+        activeBookings: 0,
+        totalBookings: 0,
+        totalRevenuePkr: 0,
+        newInquiries: 0,
       });
-      if (res.status === 401) {
-        onLogout();
-        return;
-      }
-      const data = (await res.json()) as {
-        vehicles: Vehicle[];
-        bookings: Booking[];
-        inquiries: Inquiry[];
-        siteConfig: SiteConfig;
-        metrics: AdminMetrics;
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(data.error || 'Failed to load operations overview.');
-        return;
-      }
-      setVehicles(data.vehicles);
-      setBookings(data.bookings);
-      setInquiries(data.inquiries);
-      setSiteDraft(data.siteConfig);
-      setMetrics(data.metrics);
     } catch {
-      setError('Network error loading operations dashboard.');
+      if (initialSiteConfig) setSiteDraft(normalizeSiteConfigDraft(initialSiteConfig));
+      if (initialVehicles?.length) setVehicles(initialVehicles);
     } finally {
       setLoading(false);
     }
-  }, [adminToken, onLogout]);
+  }, [adminToken, hasCloudSync, initialSiteConfig, initialVehicles, onLogout]);
 
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  const handleConnectCloudSync = async () => {
+    setError(null);
+    setConnectingCloud(true);
+    try {
+      const user = await signInAdminWithGoogle();
+      onCloudAdminChanged(user);
+      showToast('Google Cloud Sync connected. Publishing will now update AI Studio and Vercel live.');
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not connect Google Cloud Sync.'
+      );
+    } finally {
+      setConnectingCloud(false);
+    }
+  };
 
   const filteredBookings = useMemo(() => {
     const q = bookingSearch.trim().toLowerCase();
@@ -294,24 +529,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setSavingSite(true);
     setError(null);
     try {
-      const res = await fetch('/api/admin/site-config', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify(siteDraft),
-      });
-      const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
-      if (!res.ok || !data.siteConfig) {
-        setError(data.error || 'Failed to publish website changes.');
-        return;
+      let nextCfg = siteDraft;
+      if (adminToken) {
+        const res = await fetch('/api/admin/site-config', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(siteDraft),
+        });
+        const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
+        if (!res.ok || !data.siteConfig) {
+          if (!hasCloudSync) {
+            setError(data.error || 'Failed to publish website changes.');
+            return;
+          }
+        } else {
+          nextCfg = data.siteConfig;
+        }
       }
-      setSiteDraft(data.siteConfig);
-      onSiteConfigChanged(data.siteConfig);
-      showToast('Website changes published live across all pages.');
-    } catch {
-      setError('Network error while saving website configuration.');
+
+      if (hasCloudSync) {
+        await publishSiteConfigToCloud(nextCfg);
+      }
+
+      setSiteDraft(normalizeSiteConfigDraft(nextCfg));
+      onSiteConfigChanged(normalizeSiteConfigDraft(nextCfg));
+      showToast(
+        hasCloudSync
+          ? 'Published live to Cloud — AI Studio and your Vercel link updated immediately!'
+          : 'Saved on this host only. Click "Connect Google Cloud Sync" to push live to Vercel.'
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Network error while saving website configuration.'
+      );
     } finally {
       setSavingSite(false);
     }
@@ -319,15 +572,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleResetSiteConfig = async () => {
     setError(null);
-    const res = await fetch('/api/admin/site-config/reset', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${adminToken}` },
-    });
-    const data = (await res.json()) as { siteConfig?: SiteConfig };
-    if (res.ok && data.siteConfig) {
-      setSiteDraft(data.siteConfig);
-      onSiteConfigChanged(data.siteConfig);
+    try {
+      let nextCfg = DEFAULT_SITE_CONFIG;
+      if (adminToken) {
+        const res = await fetch('/api/admin/site-config/reset', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        const data = (await res.json()) as { siteConfig?: SiteConfig };
+        if (res.ok && data.siteConfig) {
+          nextCfg = data.siteConfig;
+        }
+      }
+      const normalizedReset = normalizeSiteConfigDraft(nextCfg);
+      if (hasCloudSync) {
+        await publishSiteConfigToCloud(normalizedReset);
+      }
+      setSiteDraft(normalizedReset);
+      onSiteConfigChanged(normalizedReset);
       showToast('Restored default brand copy and imagery.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to reset configuration.');
     }
   };
 
@@ -354,25 +619,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as Partial<SiteConfig>;
-      const merged: SiteConfig = { ...siteDraft, ...parsed };
-      const res = await fetch('/api/admin/site-config', {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify(merged),
-      });
-      const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
-      if (!res.ok || !data.siteConfig) {
-        setError(data.error || 'Could not import website configuration.');
-        return;
+      let merged: SiteConfig = normalizeSiteConfigDraft({ ...siteDraft, ...parsed });
+      if (adminToken) {
+        const res = await fetch('/api/admin/site-config', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify(merged),
+        });
+        const data = (await res.json()) as { siteConfig?: SiteConfig; error?: string };
+        if (res.ok && data.siteConfig) {
+          merged = normalizeSiteConfigDraft(data.siteConfig);
+        } else if (!hasCloudSync) {
+          setError(data.error || 'Could not import website configuration.');
+          return;
+        }
       }
-      setSiteDraft(data.siteConfig);
-      onSiteConfigChanged(data.siteConfig);
+      if (hasCloudSync) {
+        await publishSiteConfigToCloud(merged);
+      }
+      setSiteDraft(merged);
+      onSiteConfigChanged(merged);
       showToast('Imported and published site configuration.');
-    } catch {
-      setError('Invalid site-config.json file.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid site-config.json file.');
     } finally {
       setSavingSite(false);
     }
@@ -382,6 +654,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     id: string,
     patch: { status?: BookingStatus; assignedChauffeur?: string }
   ) => {
+    if (!adminToken) {
+      setError('Unlock with Studio Passcode to manage local reservation records.');
+      return;
+    }
     const res = await fetch(`/api/admin/bookings/${id}`, {
       method: 'PATCH',
       headers: {
@@ -397,56 +673,76 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleToggleVehicleStatus = async (vehicle: Vehicle) => {
-    const nextStatus = vehicle.status === 'available' ? 'maintenance' : 'available';
-    const res = await fetch(`/api/admin/vehicles/${vehicle.id}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${adminToken}`,
-      },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (res.ok) {
-      await loadOverview();
-      onFleetChanged();
+    const nextStatus: Vehicle['status'] =
+      vehicle.status === 'available' ? 'maintenance' : 'available';
+    const updatedVehicle: Vehicle = { ...vehicle, status: nextStatus };
+    if (adminToken) {
+      await fetch(`/api/admin/vehicles/${vehicle.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
     }
+    if (hasCloudSync) {
+      await upsertVehicleToCloud(updatedVehicle);
+    }
+    setVehicles((prev) => prev.map((v) => (v.id === vehicle.id ? updatedVehicle : v)));
+    onFleetChanged();
   };
 
   const handleSaveEditedVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingVehicle) return;
     setError(null);
-    const res = await fetch(`/api/admin/vehicles/${editingVehicle.id}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${adminToken}`,
-      },
-      body: JSON.stringify(editingVehicle),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(data.error || 'Could not save vehicle changes.');
-      return;
+    let savedVehicle = editingVehicle;
+    if (adminToken) {
+      const res = await fetch(`/api/admin/vehicles/${editingVehicle.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(editingVehicle),
+      });
+      const data = (await res.json()) as { vehicle?: Vehicle; error?: string };
+      if (!res.ok) {
+        if (!hasCloudSync) {
+          setError(data.error || 'Could not save vehicle changes.');
+          return;
+        }
+      } else if (data.vehicle) {
+        savedVehicle = data.vehicle;
+      }
     }
+    if (hasCloudSync) {
+      await upsertVehicleToCloud(savedVehicle);
+    }
+    setVehicles((prev) => prev.map((v) => (v.id === savedVehicle.id ? savedVehicle : v)));
     setEditingVehicle(null);
-    await loadOverview();
     onFleetChanged();
     showToast('Vehicle details saved live.');
   };
 
   const handleDeleteVehicle = async (id: string) => {
     setError(null);
-    const res = await fetch(`/api/admin/vehicles/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${adminToken}` },
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(data.error || 'Could not remove vehicle.');
-      return;
+    if (adminToken) {
+      const res = await fetch(`/api/admin/vehicles/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok && !hasCloudSync) {
+        setError(data.error || 'Could not remove vehicle.');
+        return;
+      }
     }
-    await loadOverview();
+    if (hasCloudSync) {
+      await deleteVehicleFromCloud(id);
+    }
+    setVehicles((prev) => prev.filter((v) => v.id !== id));
     onFleetChanged();
     showToast('Vehicle removed from fleet.');
   };
@@ -454,27 +750,87 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = await fetch('/api/admin/vehicles', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${adminToken}`,
-      },
-      body: JSON.stringify(newVehicle),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(data.error || 'Failed to add vehicle.');
-      return;
+    let createdVehicle: Vehicle | null = null;
+    if (adminToken) {
+      const res = await fetch('/api/admin/vehicles', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify(newVehicle),
+      });
+      const data = (await res.json()) as { vehicle?: Vehicle; error?: string };
+      if (!res.ok) {
+        if (!hasCloudSync) {
+          setError(data.error || 'Failed to add vehicle.');
+          return;
+        }
+      } else if (data.vehicle) {
+        createdVehicle = data.vehicle;
+      }
     }
+    if (!createdVehicle) {
+      createdVehicle = {
+        ...newVehicle,
+        id: `veh-${Date.now().toString(36)}`,
+        luggage: 3,
+        color: 'Obsidian Black',
+        features: ['Nappa Leather', 'Climate Control', 'Privacy Glass'],
+        status: 'available',
+        featured: false,
+      };
+    }
+    if (hasCloudSync) {
+      await upsertVehicleToCloud(createdVehicle);
+    }
+    setVehicles((prev) => [createdVehicle!, ...prev]);
     setShowAddForm(false);
     setNewVehicle((prev) => ({ ...prev, name: '', brand: '', description: '' }));
-    await loadOverview();
     onFleetChanged();
     showToast('New vehicle added to fleet.');
   };
 
+  const missingDefaultVehicles = useMemo(
+    () => SEED_VEHICLES.filter((sv) => !vehicles.some((v) => v.id === sv.id)),
+    [vehicles]
+  );
+
+  const handleLoadMissingDefaults = async () => {
+    if (missingDefaultVehicles.length === 0) return;
+    setError(null);
+    const merged = [...vehicles, ...missingDefaultVehicles];
+    setVehicles(merged);
+    try {
+      if (hasCloudSync) {
+        await syncAllVehiclesToCloud(merged);
+      }
+      onFleetChanged();
+      showToast(
+        hasCloudSync
+          ? `Added ${missingDefaultVehicles.length} Pakistani/default cars and synced live to Cloud.`
+          : `Added ${missingDefaultVehicles.length} Pakistani/default cars to your fleet.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not sync added cars to Cloud.');
+    }
+  };
+
+  const handleSyncFleetToCloud = async () => {
+    setError(null);
+    try {
+      await syncAllVehiclesToCloud(vehicles);
+      showToast(`Synced ${vehicles.length} vehicles to live Cloud (AI Studio + Vercel).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not sync fleet to Cloud.');
+    }
+  };
+
   const handleUpdateInquiry = async (id: string, status: Inquiry['status']) => {
+    if (!adminToken) {
+      setError('Unlock with Studio Passcode to update concierge inquiry records.');
+      return;
+    }
     const res = await fetch(`/api/admin/inquiries/${id}`, {
       method: 'PATCH',
       headers: {
@@ -491,6 +847,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleRotatePasscode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!adminToken) {
+      setError('Unlock with Studio Passcode first to change the studio passcode.');
+      return;
+    }
     if (newPasscode.trim().length < 6) {
       setError('Passcode must be at least 6 characters.');
       return;
@@ -711,6 +1071,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     ['experience', 'Experience & Why Us'],
                     ['destinations', 'Destinations'],
                     ['reviews', 'Customer Reviews'],
+                    ['rooms', 'Rooms & Suites'],
+                    ['videos', 'Videos'],
+                    ['animations', 'Animations Studio'],
                     ['pages', 'Services, About & Hubs'],
                   ] as const
                 ).map(([id, label]) => (
@@ -759,11 +1122,45 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#171A20] border border-[#C6A15B]/25 text-xs text-[#A7A7A7] leading-relaxed">
-              Changes published here save directly to the active host server. Because AI Studio and
-              your Vercel link run on separate servers, use <strong className="text-white">Export JSON</strong>{' '}
-              and <strong className="text-white">Import JSON</strong> (or redeploy updated code) to
-              sync edits between them.
+            <div
+              className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
+                hasCloudSync
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                  : 'bg-[#171A20] border-[#C6A15B]/35 text-[#A7A7A7]'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 leading-relaxed">
+                <Cloud
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${
+                    hasCloudSync ? 'text-emerald-400' : 'text-[#C6A15B]'
+                  }`}
+                />
+                {hasCloudSync ? (
+                  <span>
+                    <strong className="text-white">Live Cloud Sync Connected</strong> (
+                    {firebaseAdminUser?.email}) — Clicking{' '}
+                    <strong className="text-white">Publish Website Changes</strong> updates both AI
+                    Studio and your Vercel link immediately.
+                  </span>
+                ) : (
+                  <span>
+                    <strong className="text-white">Connect Google Cloud Sync</strong> so your edits
+                    push directly to your live Vercel link in real time without redeploying.
+                  </span>
+                )}
+              </div>
+
+              {!hasCloudSync && (
+                <button
+                  type="button"
+                  onClick={handleConnectCloudSync}
+                  disabled={connectingCloud}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase tracking-wider cursor-pointer shrink-0"
+                >
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span>{connectingCloud ? 'Connecting...' : 'Connect Cloud Sync'}</span>
+                </button>
+              )}
             </div>
 
             {/* 1. Brand & Contact */}
@@ -1689,6 +2086,683 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </div>
             )}
+
+            {/* 7. Custom Rooms & Suites */}
+            {studioTab === 'rooms' && (
+              <div className="p-6 rounded-2xl bg-[#171A20] border border-white/10 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Building2 className="w-5 h-5 text-[#C6A15B]" />
+                      <h2 className="font-display text-2xl text-white">
+                        Custom Rooms, VIP Suites &amp; Sections
+                      </h2>
+                    </div>
+                    <p className="text-xs text-[#A7A7A7] mt-1">
+                      Add VIP rooms, airport lounges, or custom sections to your Home or Services page,
+                      each with its own photo, video, CTA button, and animation link.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newRoom: SiteCustomRoom = {
+                        id: `room-${Date.now().toString(36)}`,
+                        title: 'VIP Airport Lounge Suite',
+                        subtitle: 'Private Chauffeur Staging',
+                        description:
+                          'Dedicated climate-controlled private arrival suite with refreshments and luggage handling before stepping into your vehicle.',
+                        image: '/src/assets/images/service_chauffeur_concierge_1796214914526.jpg',
+                        videoUrl: '',
+                        ctaLabel: 'Reserve VIP Suite',
+                        ctaAction: 'booking',
+                        placement: 'both',
+                        animation: { ...DEFAULT_ELEMENT_ANIMATION, preset: 'cinematic-zoom' },
+                      };
+                      setSiteDraft((p) =>
+                        p ? { ...p, customRooms: [...(p.customRooms || []), newRoom] } : p
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Room / Suite</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="flex flex-col gap-1 text-xs">
+                    <span className="text-[#A7A7A7] uppercase tracking-wider">
+                      Rooms Section Kicker
+                    </span>
+                    <input
+                      type="text"
+                      value={siteDraft.roomsSectionKicker}
+                      onChange={(e) =>
+                        setSiteDraft((p) =>
+                          p ? { ...p, roomsSectionKicker: e.target.value } : p
+                        )
+                      }
+                      className="h-10 px-3 rounded-lg bg-[#090B0E] border border-white/12 text-white"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs">
+                    <span className="text-[#A7A7A7] uppercase tracking-wider">
+                      Rooms Section Heading
+                    </span>
+                    <input
+                      type="text"
+                      value={siteDraft.roomsSectionTitle}
+                      onChange={(e) =>
+                        setSiteDraft((p) =>
+                          p ? { ...p, roomsSectionTitle: e.target.value } : p
+                        )
+                      }
+                      className="h-10 px-3 rounded-lg bg-[#090B0E] border border-white/12 text-white"
+                    />
+                  </label>
+                </div>
+
+                {(siteDraft.customRooms || []).length === 0 ? (
+                  <div className="p-8 rounded-xl bg-[#090B0E] border border-dashed border-white/15 text-center space-y-2">
+                    <p className="text-sm text-white font-medium">No Custom Rooms Added Yet</p>
+                    <p className="text-xs text-[#A7A7A7]">
+                      Click &ldquo;Add Room / Suite&rdquo; above to add a custom VIP room, bridal
+                      package, or executive lounge section to your website.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {(siteDraft.customRooms || []).map((room, idx) => (
+                      <div
+                        key={room.id}
+                        className="p-5 rounded-xl bg-[#090B0E] border border-white/12 space-y-4"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs font-mono text-[#C6A15B]">
+                            Room #{idx + 1} · {room.title}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSiteDraft((p) =>
+                                p
+                                  ? {
+                                      ...p,
+                                      customRooms: (p.customRooms || []).filter(
+                                        (_, i) => i !== idx
+                                      ),
+                                    }
+                                  : p
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-xs text-rose-400 hover:underline cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Remove Room
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input
+                            type="text"
+                            value={room.title}
+                            onChange={(e) => {
+                              const next = [...(siteDraft.customRooms || [])];
+                              next[idx] = { ...next[idx], title: e.target.value };
+                              setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                            }}
+                            placeholder="Room / Suite Title"
+                            className="h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                          />
+                          <input
+                            type="text"
+                            value={room.subtitle}
+                            onChange={(e) => {
+                              const next = [...(siteDraft.customRooms || [])];
+                              next[idx] = { ...next[idx], subtitle: e.target.value };
+                              setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                            }}
+                            placeholder="Kicker / Subtitle (e.g. Executive Suite)"
+                            className="h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                          />
+                        </div>
+
+                        <textarea
+                          rows={2}
+                          value={room.description}
+                          onChange={(e) => {
+                            const next = [...(siteDraft.customRooms || [])];
+                            next[idx] = { ...next[idx], description: e.target.value };
+                            setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                          }}
+                          placeholder="Room description..."
+                          className="w-full p-2.5 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white resize-none"
+                        />
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <ImagePickerField
+                            label="Room Photograph"
+                            value={room.image}
+                            onChange={(val) => {
+                              const next = [...(siteDraft.customRooms || [])];
+                              next[idx] = { ...next[idx], image: val };
+                              setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                            }}
+                          />
+                          <div className="space-y-2">
+                            <label className="flex flex-col gap-1 text-[11px]">
+                              <span className="uppercase tracking-wider text-[#A7A7A7]">
+                                Optional Room Video Link (YouTube / Vimeo / MP4)
+                              </span>
+                              <input
+                                type="text"
+                                value={room.videoUrl}
+                                onChange={(e) => {
+                                  const next = [...(siteDraft.customRooms || [])];
+                                  next[idx] = { ...next[idx], videoUrl: e.target.value };
+                                  setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                                }}
+                                placeholder="Leave blank to show Room Photograph"
+                                className="h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                              />
+                            </label>
+                            <div className="grid grid-cols-3 gap-2">
+                              <input
+                                type="text"
+                                value={room.ctaLabel}
+                                onChange={(e) => {
+                                  const next = [...(siteDraft.customRooms || [])];
+                                  next[idx] = { ...next[idx], ctaLabel: e.target.value };
+                                  setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                                }}
+                                placeholder="Button Label"
+                                className="h-9 px-2.5 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                              />
+                              <select
+                                value={room.ctaAction}
+                                onChange={(e) => {
+                                  const next = [...(siteDraft.customRooms || [])];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    ctaAction: e.target.value as SiteCustomRoom['ctaAction'],
+                                  };
+                                  setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                                }}
+                                className="h-9 px-2 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                              >
+                                <option value="booking">Open Booking</option>
+                                <option value="fleet">Go to Fleet</option>
+                                <option value="contact">Go to Contact</option>
+                                <option value="whatsapp">WhatsApp Chat</option>
+                              </select>
+                              <select
+                                value={room.placement}
+                                onChange={(e) => {
+                                  const next = [...(siteDraft.customRooms || [])];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    placement: e.target.value as SiteCustomRoom['placement'],
+                                  };
+                                  setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                                }}
+                                className="h-9 px-2 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                              >
+                                <option value="home">Show on Home</option>
+                                <option value="services">Show on Services</option>
+                                <option value="both">Show on Both</option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-white/10 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] uppercase tracking-wider text-[#C6A15B] font-semibold">
+                              Room &amp; Title Animation (Uses Only Your Room Title &amp; Card)
+                            </span>
+                          </div>
+                          <AnimationControlFields
+                            value={room.animation}
+                            onChange={(nextAnim) => {
+                              const next = [...(siteDraft.customRooms || [])];
+                              next[idx] = { ...next[idx], animation: nextAnim };
+                              setSiteDraft((p) => (p ? { ...p, customRooms: next } : p));
+                            }}
+                          />
+                          <div className="p-3 rounded-lg bg-[#171A20] border border-white/10">
+                            <p className="text-[10px] uppercase tracking-wider text-[#A7A7A7] mb-1">
+                              Live Room Title Preview:
+                            </p>
+                            <SmartAnimatedText
+                              text={room.title || 'VIP Suite'}
+                              as="h3"
+                              triggerOnMount
+                              accentColor={siteDraft.accentColor}
+                              config={room.animation}
+                              className="font-display text-lg font-semibold text-white"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 8. Videos Manager */}
+            {studioTab === 'videos' && (
+              <div className="p-6 rounded-2xl bg-[#171A20] border border-white/10 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Film className="w-5 h-5 text-[#C6A15B]" />
+                      <h2 className="font-display text-2xl text-white">
+                        Videos Studio (Hero Background &amp; Showcase)
+                      </h2>
+                    </div>
+                    <p className="text-xs text-[#A7A7A7] mt-1">
+                      Add YouTube, Vimeo, or direct .mp4 / .webm video links. Set placement to
+                      &ldquo;Hero Background&rdquo; to play behind your main hero headline, or
+                      &ldquo;Showcase Section&rdquo; for the Fleet in Motion gallery.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newVideo: SiteVideoItem = {
+                        id: `vid-${Date.now().toString(36)}`,
+                        title: 'Chauffeur Arrival Experience',
+                        caption: 'Smooth executive pick-up across Islamabad, Lahore, and Karachi.',
+                        videoUrl: '',
+                        posterImage: '/src/assets/images/hero_royal_mercedes_1796214912910.jpg',
+                        autoplay: false,
+                        muted: true,
+                        loop: true,
+                        placement: 'showcase',
+                      };
+                      setSiteDraft((p) =>
+                        p ? { ...p, videos: [...(p.videos || []), newVideo] } : p
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Video</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="flex flex-col gap-1 text-xs">
+                    <span className="text-[#A7A7A7] uppercase tracking-wider">
+                      Video Section Kicker
+                    </span>
+                    <input
+                      type="text"
+                      value={siteDraft.videosSectionKicker}
+                      onChange={(e) =>
+                        setSiteDraft((p) =>
+                          p ? { ...p, videosSectionKicker: e.target.value } : p
+                        )
+                      }
+                      className="h-10 px-3 rounded-lg bg-[#090B0E] border border-white/12 text-white"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs">
+                    <span className="text-[#A7A7A7] uppercase tracking-wider">
+                      Video Section Heading
+                    </span>
+                    <input
+                      type="text"
+                      value={siteDraft.videosSectionTitle}
+                      onChange={(e) =>
+                        setSiteDraft((p) =>
+                          p ? { ...p, videosSectionTitle: e.target.value } : p
+                        )
+                      }
+                      className="h-10 px-3 rounded-lg bg-[#090B0E] border border-white/12 text-white"
+                    />
+                  </label>
+                </div>
+
+                {(siteDraft.videos || []).length === 0 ? (
+                  <div className="p-8 rounded-xl bg-[#090B0E] border border-dashed border-white/15 text-center space-y-2">
+                    <p className="text-sm text-white font-medium">No Videos Added Yet</p>
+                    <p className="text-xs text-[#A7A7A7]">
+                      Click &ldquo;Add Video&rdquo; to embed a YouTube, Vimeo, or direct MP4 video
+                      on your homepage or hero backdrop.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {(siteDraft.videos || []).map((vid, idx) => (
+                      <div
+                        key={vid.id}
+                        className="p-5 rounded-xl bg-[#090B0E] border border-white/12 space-y-4"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs font-mono text-[#C6A15B]">
+                            Video #{idx + 1} · {vid.placement === 'hero' ? 'Hero Background' : 'Showcase Card'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSiteDraft((p) =>
+                                p
+                                  ? {
+                                      ...p,
+                                      videos: (p.videos || []).filter((_, i) => i !== idx),
+                                    }
+                                  : p
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-xs text-rose-400 hover:underline cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Remove Video
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                          <div className="md:col-span-7 space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <input
+                                type="text"
+                                value={vid.title}
+                                onChange={(e) => {
+                                  const next = [...(siteDraft.videos || [])];
+                                  next[idx] = { ...next[idx], title: e.target.value };
+                                  setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                                }}
+                                placeholder="Video Title"
+                                className="h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                              />
+                              <select
+                                value={vid.placement}
+                                onChange={(e) => {
+                                  const next = [...(siteDraft.videos || [])];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    placement: e.target.value as SiteVideoItem['placement'],
+                                  };
+                                  setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                                }}
+                                className="h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                              >
+                                <option value="showcase">Show in Video Showcase Gallery</option>
+                                <option value="hero">Use as Hero Background Video</option>
+                              </select>
+                            </div>
+
+                            <input
+                              type="text"
+                              value={vid.videoUrl}
+                              onChange={(e) => {
+                                const next = [...(siteDraft.videos || [])];
+                                next[idx] = { ...next[idx], videoUrl: e.target.value };
+                                setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                              }}
+                              placeholder="Paste YouTube, Vimeo, or direct .mp4/.webm URL..."
+                              className="w-full h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white focus:border-[#C6A15B] focus:outline-none"
+                            />
+
+                            <input
+                              type="text"
+                              value={vid.caption}
+                              onChange={(e) => {
+                                const next = [...(siteDraft.videos || [])];
+                                next[idx] = { ...next[idx], caption: e.target.value };
+                                setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                              }}
+                              placeholder="Short video caption..."
+                              className="w-full h-9 px-3 rounded-lg bg-[#171A20] border border-white/12 text-xs text-white"
+                            />
+
+                            <ImagePickerField
+                              label="Poster Thumbnail"
+                              value={vid.posterImage}
+                              onChange={(val) => {
+                                const next = [...(siteDraft.videos || [])];
+                                next[idx] = { ...next[idx], posterImage: val };
+                                setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                              }}
+                            />
+
+                            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-white">
+                              <label className="inline-flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={vid.autoplay}
+                                  onChange={(e) => {
+                                    const next = [...(siteDraft.videos || [])];
+                                    next[idx] = { ...next[idx], autoplay: e.target.checked };
+                                    setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                                  }}
+                                  className="accent-[#C6A15B]"
+                                />
+                                <span>Autoplay</span>
+                              </label>
+                              <label className="inline-flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={vid.muted}
+                                  onChange={(e) => {
+                                    const next = [...(siteDraft.videos || [])];
+                                    next[idx] = { ...next[idx], muted: e.target.checked };
+                                    setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                                  }}
+                                  className="accent-[#C6A15B]"
+                                />
+                                <span>Muted</span>
+                              </label>
+                              <label className="inline-flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={vid.loop}
+                                  onChange={(e) => {
+                                    const next = [...(siteDraft.videos || [])];
+                                    next[idx] = { ...next[idx], loop: e.target.checked };
+                                    setSiteDraft((p) => (p ? { ...p, videos: next } : p));
+                                  }}
+                                  className="accent-[#C6A15B]"
+                                />
+                                <span>Loop</span>
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="md:col-span-5">
+                            <div className="aspect-video w-full rounded-xl overflow-hidden bg-[#171A20] border border-white/10 flex items-center justify-center">
+                              {vid.videoUrl.trim() ? (
+                                <VideoEmbedPlayer
+                                  videoUrl={vid.videoUrl}
+                                  posterImage={vid.posterImage}
+                                  title={vid.title}
+                                  autoplay={false}
+                                  muted={vid.muted}
+                                  loop={vid.loop}
+                                />
+                              ) : (
+                                <p className="text-xs text-[#A7A7A7] px-4 text-center">
+                                  Paste a YouTube, Vimeo, or MP4 video URL to preview here
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 9. Smart Link-Driven Animations Studio */}
+            {studioTab === 'animations' && (
+              <div className="p-6 rounded-2xl bg-[#171A20] border border-white/10 space-y-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-[#C6A15B]" />
+                      <h2 className="font-display text-2xl text-white">
+                        Link-Driven Animations Studio (Lines, Letters, Logo &amp; Pages)
+                      </h2>
+                    </div>
+                    <p className="text-xs text-[#A7A7A7] mt-1.5 max-w-3xl leading-relaxed">
+                      Apply motion presets or paste any Lottie (.json), MP4, WebM, or GIF animation
+                      link to your Website Logo, full Page, or individual lines and letter headings.
+                      When &ldquo;Remove Foreign Words from Link&rdquo; is enabled, any words inside
+                      the pasted animation file are stripped so only your website&apos;s own text and
+                      logo animate.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSiteDraft((p) =>
+                        p
+                          ? {
+                              ...p,
+                              animations: { ...DEFAULT_SITE_CONFIG.animations },
+                            }
+                          : p
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/15 text-xs text-[#A7A7A7] hover:text-white cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset All Animations</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  {ANIMATION_TARGET_META.map((target) => {
+                    const currentAnim =
+                      siteDraft.animations?.[target.key] || { ...DEFAULT_ELEMENT_ANIMATION };
+
+                    const sampleText =
+                      target.key === 'heroKicker'
+                        ? siteDraft.heroKicker
+                        : target.key === 'heroTitle'
+                          ? siteDraft.heroTitle
+                          : target.key === 'heroDescription'
+                            ? siteDraft.heroDescription
+                            : target.key === 'fleetTitle'
+                              ? siteDraft.fleetSectionTitle
+                              : target.key === 'experienceTitle'
+                                ? siteDraft.experienceTitle
+                                : target.key === 'destinationsTitle'
+                                  ? siteDraft.destinationsTitle
+                                  : target.key === 'whyChooseTitle'
+                                    ? siteDraft.whyChooseTitle
+                                    : target.key === 'reviewsTitle'
+                                      ? siteDraft.reviewsTitle
+                                      : target.key === 'roomsTitle'
+                                        ? siteDraft.roomsSectionTitle
+                                        : target.key === 'videosTitle'
+                                          ? siteDraft.videosSectionTitle
+                                          : siteDraft.brandName;
+
+                    return (
+                      <div
+                        key={target.key}
+                        className="p-5 rounded-xl bg-[#090B0E] border border-white/12 space-y-4 flex flex-col justify-between"
+                      >
+                        <div className="space-y-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h3 className="text-sm font-semibold text-white">{target.label}</h3>
+                              <p className="text-[11px] text-[#A7A7A7]">{target.hint}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSiteDraft((p) =>
+                                  p
+                                    ? {
+                                        ...p,
+                                        animations: {
+                                          ...DEFAULT_SITE_CONFIG.animations,
+                                          ...(p.animations || {}),
+                                          [target.key]: { ...DEFAULT_ELEMENT_ANIMATION },
+                                        },
+                                      }
+                                    : p
+                                )
+                              }
+                              className="text-[11px] text-[#A7A7A7] hover:text-white cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          </div>
+
+                          <AnimationControlFields
+                            value={currentAnim}
+                            showLetterToggle={target.isText}
+                            onChange={(nextAnim) =>
+                              setSiteDraft((p) =>
+                                p
+                                  ? {
+                                      ...p,
+                                      animations: {
+                                        ...DEFAULT_SITE_CONFIG.animations,
+                                        ...(p.animations || {}),
+                                        [target.key]: nextAnim,
+                                      },
+                                    }
+                                  : p
+                              )
+                            }
+                          />
+                        </div>
+
+                        <div className="p-3.5 rounded-lg bg-[#171A20] border border-white/10 overflow-hidden">
+                          <p className="text-[10px] uppercase tracking-wider text-[#A7A7A7] mb-2">
+                            Website Preview ({target.isText ? 'Your Website Text' : 'Your Element'})
+                          </p>
+                          {target.key === 'logo' ? (
+                            <SmartMotionWrapper
+                              config={currentAnim}
+                              accentColor={siteDraft.accentColor}
+                              inline
+                            >
+                              <RoyalLogo
+                                size="sm"
+                                brandName={siteDraft.brandName}
+                                logoUrl={siteDraft.logoUrl}
+                                showLogoText={siteDraft.showLogoText}
+                                accentColor={siteDraft.accentColor}
+                              />
+                            </SmartMotionWrapper>
+                          ) : target.key === 'page' ? (
+                            <SmartMotionWrapper
+                              config={currentAnim}
+                              accentColor={siteDraft.accentColor}
+                              className="p-3 rounded border border-white/10 bg-[#090B0E]"
+                            >
+                              <p className="text-xs font-medium text-white">
+                                {siteDraft.brandName} · Live Page Frame
+                              </p>
+                              <p className="text-[11px] text-[#A7A7A7] mt-0.5 truncate">
+                                {siteDraft.heroTitle}
+                              </p>
+                            </SmartMotionWrapper>
+                          ) : (
+                            <SmartAnimatedText
+                              text={sampleText || siteDraft.brandName}
+                              as="p"
+                              triggerOnMount
+                              accentColor={siteDraft.accentColor}
+                              config={currentAnim}
+                              className="font-display text-base font-semibold text-white"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -1834,19 +2908,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* FLEET MANAGEMENT VIEW */}
         {section === 'fleet' && (
           <section className="mt-7 space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-display text-2xl text-white">Fleet Registry</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingVehicle(null);
-                  setShowAddForm((v) => !v);
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase tracking-wider cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{showAddForm ? 'Cancel' : 'Add Vehicle'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {missingDefaultVehicles.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleLoadMissingDefaults}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#C6A15B]/50 text-[#DEC084] hover:bg-[#C6A15B]/10 text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Pakistani Cars (+{missingDefaultVehicles.length})</span>
+                  </button>
+                )}
+                {hasCloudSync ? (
+                  <button
+                    type="button"
+                    onClick={handleSyncFleetToCloud}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                  >
+                    <Cloud className="w-4 h-4" />
+                    <span>Sync Fleet to Cloud</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleConnectCloudSync}
+                    disabled={connectingCloud}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#C6A15B]/50 text-[#C6A15B] hover:bg-[#C6A15B]/10 text-xs font-semibold uppercase tracking-wider cursor-pointer"
+                  >
+                    <Cloud className="w-4 h-4" />
+                    <span>{connectingCloud ? 'Connecting...' : 'Connect Cloud Sync'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingVehicle(null);
+                    setShowAddForm((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase tracking-wider cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{showAddForm ? 'Cancel' : 'Add Vehicle'}</span>
+                </button>
+              </div>
             </div>
 
             {/* Edit Vehicle Modal/Panel */}

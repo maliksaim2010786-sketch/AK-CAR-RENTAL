@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { MessageCircle } from 'lucide-react';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AuthPortalModal } from './components/AuthPortalModal.tsx';
@@ -8,9 +9,12 @@ import { Footer } from './components/Footer.tsx';
 import { HomeSections } from './components/HomeSections.tsx';
 import { Navbar, type PageId } from './components/Navbar.tsx';
 import { PagesView } from './components/PagesView.tsx';
+import { SmartMotionWrapper } from './components/SmartMotion.tsx';
 import { VehicleDetailModal } from './components/VehicleDetailModal.tsx';
 import { PAKISTAN_LOCATIONS, RENTAL_TYPES, SEED_VEHICLES } from './data/fleetSeed.ts';
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from './data/siteConfigDefault.ts';
+import { auth, isVerifiedAdminUser, signOutFirebaseAdmin } from './firebase.ts';
+import { subscribeLiveSiteConfig, subscribeLiveVehicles } from './lib/firestoreSync.ts';
 import { getOffsetDate } from './lib/format.ts';
 import type {
   AvailableVehicleResult,
@@ -76,6 +80,52 @@ export default function App() {
   const [customerToken, setCustomerToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<CustomerUser | null>(null);
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [firebaseAdminUser, setFirebaseAdminUser] = useState<User | null>(null);
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
+
+  const cloudSiteLoadedRef = useRef(false);
+  const cloudVehiclesLoadedRef = useRef(false);
+  const hasCloudAdmin = isVerifiedAdminUser(firebaseAdminUser);
+  const hasAdminSession = Boolean(adminToken || hasCloudAdmin);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setFirebaseAdminUser(isVerifiedAdminUser(user) ? user : null);
+      setFirebaseAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  const mergeSiteConfig = useCallback((incoming?: Partial<SiteConfig>): SiteConfig => {
+    return {
+      ...DEFAULT_SITE_CONFIG,
+      ...(incoming || {}),
+      customRooms: Array.isArray(incoming?.customRooms)
+        ? incoming.customRooms
+        : DEFAULT_SITE_CONFIG.customRooms,
+      videos: Array.isArray(incoming?.videos) ? incoming.videos : DEFAULT_SITE_CONFIG.videos,
+      animations: {
+        ...DEFAULT_SITE_CONFIG.animations,
+        ...(incoming?.animations || {}),
+      },
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!firebaseAuthReady) return;
+    const unsubSite = subscribeLiveSiteConfig((liveCfg) => {
+      cloudSiteLoadedRef.current = true;
+      setSiteConfig(mergeSiteConfig(liveCfg));
+    });
+    const unsubVehicles = subscribeLiveVehicles((liveVehicles) => {
+      cloudVehiclesLoadedRef.current = true;
+      setVehicles(liveVehicles);
+    });
+    return () => {
+      unsubSite();
+      unsubVehicles();
+    };
+  }, [firebaseAuthReady, mergeSiteConfig]);
 
   const loadPublicCatalog = useCallback(async () => {
     try {
@@ -92,20 +142,20 @@ export default function App() {
         if (meta.locations?.length) setLocations(meta.locations);
         if (meta.rentalTypes?.length) setRentalTypes(meta.rentalTypes);
       }
-      if (fleetRes.ok) {
+      if (fleetRes.ok && !cloudVehiclesLoadedRef.current) {
         const fleet = (await fleetRes.json()) as { vehicles?: Vehicle[] };
         if (fleet.vehicles) setVehicles(fleet.vehicles);
       }
-      if (siteRes.ok) {
+      if (siteRes.ok && !cloudSiteLoadedRef.current) {
         const cfgData = (await siteRes.json()) as { siteConfig?: SiteConfig };
         if (cfgData.siteConfig) {
-          setSiteConfig({ ...DEFAULT_SITE_CONFIG, ...cfgData.siteConfig });
+          setSiteConfig(mergeSiteConfig(cfgData.siteConfig));
         }
       }
     } catch {
       // Initial load retry handled seamlessly on interaction
     }
-  }, []);
+  }, [mergeSiteConfig]);
 
   useEffect(() => {
     loadPublicCatalog();
@@ -113,7 +163,21 @@ export default function App() {
 
   useEffect(() => {
     document.title = `${siteConfig.brandName} — ${siteConfig.tagline}`;
-  }, [siteConfig.brandName, siteConfig.tagline]);
+    const customLogo =
+      siteConfig.logoUrl && siteConfig.logoUrl !== '/src/assets/images/brand-logo.png'
+        ? siteConfig.logoUrl
+        : '/favicon.png';
+    const iconLinks = document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]');
+    iconLinks.forEach((link) => {
+      if (link.sizes.value === '32x32' && customLogo === '/favicon.png') {
+        link.href = '/favicon-32x32.png';
+      } else if (link.type !== 'image/x-icon' || customLogo !== '/favicon.png') {
+        link.href = customLogo;
+      } else {
+        link.href = '/favicon.ico';
+      }
+    });
+  }, [siteConfig.brandName, siteConfig.tagline, siteConfig.logoUrl]);
 
   const navigateTo = useCallback((page: PageId) => {
     setActivePage(page);
@@ -191,7 +255,7 @@ export default function App() {
 
   const handleOpenAuth = useCallback(
     (tab: 'account' | 'track' | 'admin' = 'account') => {
-      if (tab === 'admin' && adminToken) {
+      if (tab === 'admin' && hasAdminSession) {
         setActivePage('admin');
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -199,24 +263,30 @@ export default function App() {
       setAuthModalTab(tab);
       setAuthModalOpen(true);
     },
-    [adminToken]
+    [hasAdminSession]
   );
 
-  if (activePage === 'admin' && adminToken) {
+  if (activePage === 'admin' && hasAdminSession) {
     return (
       <AdminDashboard
         adminToken={adminToken}
+        initialSiteConfig={siteConfig}
+        initialVehicles={vehicles}
+        firebaseAdminUser={firebaseAdminUser}
+        onCloudAdminChanged={setFirebaseAdminUser}
         currency={currency}
         locations={locations}
         rentalTypes={rentalTypes}
         onBackToStore={() => navigateTo('home')}
         onLogout={() => {
           setAdminToken(null);
+          setFirebaseAdminUser(null);
+          void signOutFirebaseAdmin().catch(() => {});
           navigateTo('home');
         }}
         onFleetChanged={loadPublicCatalog}
         onSiteConfigChanged={(nextCfg) => {
-          setSiteConfig({ ...DEFAULT_SITE_CONFIG, ...nextCfg });
+          setSiteConfig(mergeSiteConfig(nextCfg));
         }}
       />
     );
@@ -232,6 +302,7 @@ export default function App() {
           tagline={siteConfig.tagline}
           logoUrl={siteConfig.logoUrl}
           accentColor={siteConfig.accentColor}
+          logoAnimation={siteConfig.animations?.logo}
           onComplete={handleIntroComplete}
         />
       )}
@@ -243,10 +314,14 @@ export default function App() {
         onOpenBooking={() => handleOpenBookingFor(vehicles[0] || null)}
         onOpenAuth={handleOpenAuth}
         currentUser={currentUser}
-        isAdmin={Boolean(adminToken)}
+        isAdmin={hasAdminSession}
       />
 
       <main className="flex-1">
+        <SmartMotionWrapper
+          config={siteConfig.animations?.page}
+          accentColor={siteConfig.accentColor}
+        >
         {activePage === 'home' ? (
           <HomeSections
             siteConfig={siteConfig}
@@ -286,8 +361,10 @@ export default function App() {
             onInspectVehicle={setInspectVehicle}
             onReserveVehicle={handleOpenBookingFor}
             onSelectDestination={handleSelectDestination}
+            onNavigate={navigateTo}
           />
         )}
+        </SmartMotionWrapper>
       </main>
 
       <Footer
@@ -340,7 +417,8 @@ export default function App() {
         currency={currency}
         currentUser={currentUser}
         authToken={customerToken}
-        isAdmin={Boolean(adminToken)}
+        isAdmin={hasAdminSession}
+        hasCloudAdmin={hasCloudAdmin}
         onClose={() => setAuthModalOpen(false)}
         onCustomerAuthenticated={(token, user) => {
           setCustomerToken(token);
@@ -351,6 +429,7 @@ export default function App() {
           setCurrentUser(null);
         }}
         onAdminAuthenticated={(token) => setAdminToken(token)}
+        onCloudAdminAuthenticated={(user) => setFirebaseAdminUser(user)}
         onOpenAdminDashboard={() => navigateTo('admin')}
       />
     </div>

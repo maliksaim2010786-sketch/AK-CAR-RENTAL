@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public storefront configuration, branding, logo, hero, destinations, reviews, services, and branch hubs managed in Website Studio.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "logoUrl": { "type": "string", "maxLength": 250000 },
+        "showLogoText": { "type": "boolean" },
+        "accentColor": { "type": "string", "minLength": 4, "maxLength": 20, "pattern": "^#[0-9A-Fa-f]{3,8}$" },
+        "showIntroAnimation": { "type": "boolean" },
+        "whatsappNumber": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "contactPhone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "contactEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "headquartersAddress": { "type": "string", "maxLength": 300 },
+        "footerSummary": { "type": "string", "maxLength": 600 },
+        "heroKicker": { "type": "string", "maxLength": 160 },
+        "heroTitle": { "type": "string", "maxLength": 240 },
+        "heroDescription": { "type": "string", "maxLength": 800 },
+        "heroPrimaryCta": { "type": "string", "maxLength": 80 },
+        "heroSecondaryCta": { "type": "string", "maxLength": 80 },
+        "heroImage": { "type": "string", "maxLength": 250000 },
+        "heroMetricOneValue": { "type": "string", "maxLength": 60 },
+        "heroMetricOneLabel": { "type": "string", "maxLength": 120 },
+        "heroMetricTwoValue": { "type": "string", "maxLength": 60 },
+        "heroMetricTwoLabel": { "type": "string", "maxLength": 120 },
+        "fleetSectionKicker": { "type": "string", "maxLength": 160 },
+        "fleetSectionTitle": { "type": "string", "maxLength": 160 },
+        "experienceKicker": { "type": "string", "maxLength": 160 },
+        "experienceTitle": { "type": "string", "maxLength": 200 },
+        "experienceDescription": { "type": "string", "maxLength": 1000 },
+        "experienceMainImage": { "type": "string", "maxLength": 250000 },
+        "experienceSecondaryImageOne": { "type": "string", "maxLength": 250000 },
+        "experienceSecondaryImageTwo": { "type": "string", "maxLength": 250000 },
+        "experiencePoints": { "type": "array" },
+        "destinationsKicker": { "type": "string", "maxLength": 160 },
+        "destinationsTitle": { "type": "string", "maxLength": 160 },
+        "destinations": { "type": "array" },
+        "whyChooseKicker": { "type": "string", "maxLength": 160 },
+        "whyChooseTitle": { "type": "string", "maxLength": 200 },
+        "whyChooseSubtext": { "type": "string", "maxLength": 600 },
+        "whyChooseImage": { "type": "string", "maxLength": 250000 },
+        "whyChoosePillars": { "type": "array" },
+        "reviewsKicker": { "type": "string", "maxLength": 160 },
+        "reviewsTitle": { "type": "string", "maxLength": 160 },
+        "testimonials": { "type": "array" },
+        "contactKicker": { "type": "string", "maxLength": 160 },
+        "contactTitle": { "type": "string", "maxLength": 160 },
+        "contactDescription": { "type": "string", "maxLength": 800 },
+        "aboutKicker": { "type": "string", "maxLength": 160 },
+        "aboutTitle": { "type": "string", "maxLength": 160 },
+        "aboutLead": { "type": "string", "maxLength": 600 },
+        "aboutBodyOne": { "type": "string", "maxLength": 1500 },
+        "aboutBodyTwo": { "type": "string", "maxLength": 1500 },
+        "aboutImage": { "type": "string", "maxLength": 250000 },
+        "aboutStats": { "type": "array" },
+        "services": { "type": "array" },
+        "branches": { "type": "array" },
+        "roomsSectionKicker": { "type": "string", "maxLength": 160 },
+        "roomsSectionTitle": { "type": "string", "maxLength": 160 },
+        "customRooms": { "type": "array" },
+        "videosSectionKicker": { "type": "string", "maxLength": 160 },
+        "videosSectionTitle": { "type": "string", "maxLength": 160 },
+        "videos": { "type": "array" },
+        "animations": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedByUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "brandName",
+        "tagline",
+        "accentColor",
+        "whatsappNumber",
+        "contactPhone",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Fleet vehicle catalog item with pricing, technical specifications, availability status, and city coverage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modelYear": { "type": "number" },
+        "category": { "type": "string", "enum": ["Luxury", "SUV", "Executive", "Chauffeur"] },
+        "image": { "type": "string", "minLength": 1, "maxLength": 250000 },
+        "dailyRatePkr": { "type": "number" },
+        "monthlyRatePkr": { "type": "number" },
+        "chauffeurFeePerDayPkr": { "type": "number" },
+        "transmission": { "type": "string", "maxLength": 80 },
+        "fuelType": { "type": "string", "maxLength": 80 },
+        "seats": { "type": "number" },
+        "engine": { "type": "string", "maxLength": 80 },
+        "horsepower": { "type": "string", "maxLength": 40 },
+        "luggage": { "type": "number" },
+        "color": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "features": { "type": "array" },
+        "locations": { "type": "array" },
+        "rentalTypes": { "type": "array" },
+        "status": { "type": "string", "enum": ["available", "maintenance"] },
+        "featured": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "brand",
+        "modelYear",
+        "category",
+        "image",
+        "dailyRatePkr",
+        "monthlyRatePkr",
+        "chauffeurFeePerDayPkr",
+        "status",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized studio administrator membership document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    },
+    "TestConnection": {
+      "title": "TestConnection",
+      "description": "Read-only connection probe document.",
+      "type": "object",
+      "properties": {
+        "ok": { "type": "boolean" }
+      }
+    }
+  },
+  "firestore": {
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Single live storefront config document (/siteConfig/main) synced across AI Studio and Vercel."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Live vehicle fleet inventory synced across AI Studio and Vercel."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Admin UID allowlist records."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/TestConnection" },
+      "description": "Startup Firestore connection verification path."
+    }
+  }
+}

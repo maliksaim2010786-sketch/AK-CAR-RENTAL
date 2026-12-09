@@ -1,0 +1,244 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'maliksaim2010786@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isSafeMediaString(val, allowEmpty) {
+      return val is string && val.size() <= 250000 && (
+        (allowEmpty && val.size() == 0) ||
+        val.matches('^/(src/)?assets/.*') ||
+        val.matches('^https?://.*') ||
+        val.matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+      );
+    }
+
+    function siteConfigAllowedKeys() {
+      return [
+        'brandName', 'tagline', 'logoUrl', 'showLogoText', 'accentColor', 'showIntroAnimation',
+        'whatsappNumber', 'contactPhone', 'contactEmail', 'headquartersAddress', 'footerSummary',
+        'heroKicker', 'heroTitle', 'heroDescription', 'heroPrimaryCta', 'heroSecondaryCta',
+        'heroImage', 'heroMetricOneValue', 'heroMetricOneLabel', 'heroMetricTwoValue', 'heroMetricTwoLabel',
+        'fleetSectionKicker', 'fleetSectionTitle',
+        'experienceKicker', 'experienceTitle', 'experienceDescription',
+        'experienceMainImage', 'experienceSecondaryImageOne', 'experienceSecondaryImageTwo', 'experiencePoints',
+        'destinationsKicker', 'destinationsTitle', 'destinations',
+        'whyChooseKicker', 'whyChooseTitle', 'whyChooseSubtext', 'whyChooseImage', 'whyChoosePillars',
+        'reviewsKicker', 'reviewsTitle', 'testimonials',
+        'contactKicker', 'contactTitle', 'contactDescription',
+        'aboutKicker', 'aboutTitle', 'aboutLead', 'aboutBodyOne', 'aboutBodyTwo', 'aboutImage', 'aboutStats',
+        'services', 'branches',
+        'roomsSectionKicker', 'roomsSectionTitle', 'customRooms',
+        'videosSectionKicker', 'videosSectionTitle', 'videos',
+        'animations', 'updatedAt', 'updatedByUid'
+      ];
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+        'brandName', 'tagline', 'logoUrl', 'showLogoText', 'accentColor', 'showIntroAnimation',
+        'whatsappNumber', 'contactPhone', 'contactEmail', 'headquartersAddress', 'footerSummary',
+        'heroKicker', 'heroTitle', 'heroDescription', 'heroPrimaryCta', 'heroSecondaryCta',
+        'heroImage', 'heroMetricOneValue', 'heroMetricOneLabel', 'heroMetricTwoValue', 'heroMetricTwoLabel',
+        'fleetSectionKicker', 'fleetSectionTitle',
+        'experienceKicker', 'experienceTitle', 'experienceDescription',
+        'experienceMainImage', 'experienceSecondaryImageOne', 'experienceSecondaryImageTwo', 'experiencePoints',
+        'destinationsKicker', 'destinationsTitle', 'destinations',
+        'whyChooseKicker', 'whyChooseTitle', 'whyChooseSubtext', 'whyChooseImage', 'whyChoosePillars',
+        'reviewsKicker', 'reviewsTitle', 'testimonials',
+        'contactKicker', 'contactTitle', 'contactDescription',
+        'aboutKicker', 'aboutTitle', 'aboutLead', 'aboutBodyOne', 'aboutBodyTwo', 'aboutImage', 'aboutStats',
+        'services', 'branches',
+        'roomsSectionKicker', 'roomsSectionTitle', 'customRooms',
+        'videosSectionKicker', 'videosSectionTitle', 'videos',
+        'animations', 'updatedAt', 'updatedByUid'
+      ])
+      && data.keys().hasOnly(siteConfigAllowedKeys())
+      && isBoundedString(data.brandName, 1, 120)
+      && isBoundedString(data.tagline, 1, 180)
+      && isSafeMediaString(data.logoUrl, true)
+      && data.showLogoText is bool
+      && isBoundedString(data.accentColor, 4, 20)
+      && data.accentColor.matches('^#[0-9A-Fa-f]{3,8}$')
+      && data.showIntroAnimation is bool
+      && isBoundedString(data.whatsappNumber, 5, 40)
+      && isBoundedString(data.contactPhone, 5, 40)
+      && isBoundedString(data.contactEmail, 3, 160)
+      && isBoundedString(data.headquartersAddress, 0, 300)
+      && isBoundedString(data.footerSummary, 0, 600)
+      && isBoundedString(data.heroKicker, 0, 160)
+      && isBoundedString(data.heroTitle, 1, 240)
+      && isBoundedString(data.heroDescription, 0, 800)
+      && isBoundedString(data.heroPrimaryCta, 1, 80)
+      && isBoundedString(data.heroSecondaryCta, 1, 80)
+      && isSafeMediaString(data.heroImage, false)
+      && isBoundedString(data.heroMetricOneValue, 0, 60)
+      && isBoundedString(data.heroMetricOneLabel, 0, 120)
+      && isBoundedString(data.heroMetricTwoValue, 0, 60)
+      && isBoundedString(data.heroMetricTwoLabel, 0, 120)
+      && isBoundedString(data.fleetSectionKicker, 0, 160)
+      && isBoundedString(data.fleetSectionTitle, 0, 160)
+      && isBoundedString(data.experienceKicker, 0, 160)
+      && isBoundedString(data.experienceTitle, 0, 200)
+      && isBoundedString(data.experienceDescription, 0, 1000)
+      && isSafeMediaString(data.experienceMainImage, false)
+      && isSafeMediaString(data.experienceSecondaryImageOne, false)
+      && isSafeMediaString(data.experienceSecondaryImageTwo, false)
+      && data.experiencePoints is list && data.experiencePoints.size() <= 10
+      && (data.experiencePoints.size() == 0 || data.experiencePoints[0] is map)
+      && isBoundedString(data.destinationsKicker, 0, 160)
+      && isBoundedString(data.destinationsTitle, 0, 160)
+      && data.destinations is list && data.destinations.size() <= 12
+      && (data.destinations.size() == 0 || data.destinations[0] is map)
+      && isBoundedString(data.whyChooseKicker, 0, 160)
+      && isBoundedString(data.whyChooseTitle, 0, 200)
+      && isBoundedString(data.whyChooseSubtext, 0, 600)
+      && isSafeMediaString(data.whyChooseImage, false)
+      && data.whyChoosePillars is list && data.whyChoosePillars.size() <= 10
+      && (data.whyChoosePillars.size() == 0 || data.whyChoosePillars[0] is map)
+      && isBoundedString(data.reviewsKicker, 0, 160)
+      && isBoundedString(data.reviewsTitle, 0, 160)
+      && data.testimonials is list && data.testimonials.size() <= 12
+      && (data.testimonials.size() == 0 || data.testimonials[0] is map)
+      && isBoundedString(data.contactKicker, 0, 160)
+      && isBoundedString(data.contactTitle, 0, 160)
+      && isBoundedString(data.contactDescription, 0, 800)
+      && isBoundedString(data.aboutKicker, 0, 160)
+      && isBoundedString(data.aboutTitle, 0, 160)
+      && isBoundedString(data.aboutLead, 0, 600)
+      && isBoundedString(data.aboutBodyOne, 0, 1500)
+      && isBoundedString(data.aboutBodyTwo, 0, 1500)
+      && isSafeMediaString(data.aboutImage, false)
+      && data.aboutStats is list && data.aboutStats.size() <= 8
+      && (data.aboutStats.size() == 0 || data.aboutStats[0] is map)
+      && data.services is list && data.services.size() <= 12
+      && (data.services.size() == 0 || data.services[0] is map)
+      && data.branches is list && data.branches.size() <= 12
+      && (data.branches.size() == 0 || data.branches[0] is map)
+      && isBoundedString(data.roomsSectionKicker, 0, 160)
+      && isBoundedString(data.roomsSectionTitle, 0, 160)
+      && data.customRooms is list && data.customRooms.size() <= 12
+      && (data.customRooms.size() == 0 || data.customRooms[0] is map)
+      && isBoundedString(data.videosSectionKicker, 0, 160)
+      && isBoundedString(data.videosSectionTitle, 0, 160)
+      && data.videos is list && data.videos.size() <= 10
+      && (data.videos.size() == 0 || data.videos[0] is map)
+      && data.animations is map
+      && data.updatedAt == request.time
+      && data.updatedByUid == request.auth.uid
+      && isValidId(data.updatedByUid);
+    }
+
+    function vehicleAllowedKeys() {
+      return [
+        'id', 'name', 'brand', 'modelYear', 'category', 'image',
+        'dailyRatePkr', 'monthlyRatePkr', 'chauffeurFeePerDayPkr',
+        'transmission', 'fuelType', 'seats', 'engine', 'horsepower',
+        'luggage', 'color', 'description', 'features', 'locations',
+        'rentalTypes', 'status', 'featured', 'updatedAt'
+      ];
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'brand', 'modelYear', 'category', 'image',
+        'dailyRatePkr', 'monthlyRatePkr', 'chauffeurFeePerDayPkr',
+        'transmission', 'fuelType', 'seats', 'engine', 'horsepower',
+        'luggage', 'color', 'description', 'features', 'locations',
+        'rentalTypes', 'status', 'featured', 'updatedAt'
+      ])
+      && data.keys().hasOnly(vehicleAllowedKeys())
+      && isValidId(data.id)
+      && isBoundedString(data.name, 1, 140)
+      && isBoundedString(data.brand, 1, 80)
+      && data.modelYear is number && data.modelYear >= 2000 && data.modelYear <= 2035
+      && data.category in ['Luxury', 'SUV', 'Executive', 'Chauffeur']
+      && isSafeMediaString(data.image, false)
+      && data.dailyRatePkr is number && data.dailyRatePkr >= 1000 && data.dailyRatePkr <= 10000000
+      && data.monthlyRatePkr is number && data.monthlyRatePkr >= 10000 && data.monthlyRatePkr <= 200000000
+      && data.chauffeurFeePerDayPkr is number && data.chauffeurFeePerDayPkr >= 0 && data.chauffeurFeePerDayPkr <= 500000
+      && isBoundedString(data.transmission, 1, 80)
+      && isBoundedString(data.fuelType, 1, 80)
+      && data.seats is number && data.seats >= 1 && data.seats <= 20
+      && isBoundedString(data.engine, 1, 80)
+      && isBoundedString(data.horsepower, 1, 40)
+      && data.luggage is number && data.luggage >= 0 && data.luggage <= 20
+      && isBoundedString(data.color, 1, 80)
+      && isBoundedString(data.description, 0, 1500)
+      && data.features is list && data.features.size() <= 20
+      && (data.features.size() == 0 || data.features[0] is string)
+      && data.locations is list && data.locations.size() >= 1 && data.locations.size() <= 20
+      && data.locations[0] is string
+      && data.rentalTypes is list && data.rentalTypes.size() >= 1 && data.rentalTypes.size() <= 10
+      && data.rentalTypes[0] is string
+      && data.status in ['available', 'maintenance']
+      && data.featured is bool
+      && data.updatedAt == request.time;
+    }
+
+    match /siteConfig/{configId} {
+      allow get: if configId == 'main';
+      allow list: if false;
+      allow create: if isAdmin() && configId == 'main' && isValidSiteConfig(incoming());
+      allow update: if isAdmin() && configId == 'main' && isValidSiteConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(siteConfigAllowedKeys());
+      allow delete: if false;
+    }
+
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(vehicleId) && incoming().id == vehicleId && isValidVehicle(incoming());
+      allow update: if isAdmin() && isValidId(vehicleId) && incoming().id == existing().id
+        && isValidVehicle(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(vehicleAllowedKeys());
+      allow delete: if isAdmin() && isValidId(vehicleId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && (request.auth.uid == adminId || isBootstrappedAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

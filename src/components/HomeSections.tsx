@@ -25,7 +25,9 @@ import type {
 import { AnimatedHeadline } from './AnimatedHeadline.tsx';
 import { BookingSearchPanel } from './BookingSearchPanel.tsx';
 import type { PageId } from './Navbar.tsx';
+import { SmartAnimatedText, SmartMotionWrapper } from './SmartMotion.tsx';
 import { VehicleCard } from './VehicleCard.tsx';
+import { VideoEmbedPlayer } from './VideoEmbedPlayer.tsx';
 
 interface HomeSectionsProps {
   siteConfig: SiteConfig;
@@ -55,7 +57,16 @@ const CATEGORIES: Array<VehicleCategory | 'All'> = [
   'Chauffeur',
 ];
 
-const MARQUES = ['Mercedes-Benz', 'BMW', 'Range Rover', 'Audi', 'Lexus', 'Toyota Land Cruiser'];
+const MARQUES = [
+  'Mercedes-Benz',
+  'BMW',
+  'Range Rover',
+  'Audi',
+  'Toyota',
+  'Honda',
+  'Kia',
+  'Suzuki',
+];
 const PILLAR_ICONS = [ShieldCheck, Award, Globe2, Compass];
 
 export const HomeSections: React.FC<HomeSectionsProps> = ({
@@ -154,6 +165,16 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
   const heroWords = siteConfig.heroTitle.trim().split(/\s+/);
   const heroAccentIndexes =
     heroWords.length >= 6 ? [2, 5] : heroWords.length > 1 ? [heroWords.length - 1] : [];
+  const heroVideo = (siteConfig.videos || []).find(
+    (v) => v.placement === 'hero' && v.videoUrl.trim()
+  );
+  const showcaseVideos = (siteConfig.videos || []).filter(
+    (v) => v.placement !== 'hero' && v.videoUrl.trim()
+  );
+  const homeRooms = (siteConfig.customRooms || []).filter(
+    (r) => r.placement === 'home' || r.placement === 'both'
+  );
+  const anims = siteConfig.animations;
 
   return (
     <div>
@@ -166,28 +187,39 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           style={{ y: heroParallaxY }}
           className="absolute inset-0 z-0 overflow-hidden"
         >
-          <img
-            src={siteConfig.heroImage || '/src/assets/images/hero_royal_mercedes_1796214912910.jpg'}
-            alt={`${siteConfig.brandName} Flagship Showcase`}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center animate-hero-zoom"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#090B0E]/85 via-[#090B0E]/30 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#090B0E] via-transparent to-[#090B0E]/50" />
+          {heroVideo ? (
+            <VideoEmbedPlayer
+              videoUrl={heroVideo.videoUrl}
+              posterImage={heroVideo.posterImage || siteConfig.heroImage}
+              title={heroVideo.title || siteConfig.brandName}
+              backgroundMode
+            />
+          ) : (
+            <img
+              src={siteConfig.heroImage || '/src/assets/images/hero_royal_mercedes_1796214912910.jpg'}
+              alt={`${siteConfig.brandName} Flagship Showcase`}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center animate-hero-zoom"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#090B0E]/85 via-[#090B0E]/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#090B0E] via-transparent to-[#090B0E]/55" />
         </motion.div>
 
         <div className="relative z-10 max-w-7xl mx-auto w-full px-5 sm:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-7">
-              <motion.p
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                style={{ color: siteConfig.accentColor }}
-                className="text-xs uppercase tracking-[0.28em] mb-4"
-              >
-                {siteConfig.heroKicker}
-              </motion.p>
+              <SmartMotionWrapper config={anims?.heroKicker} accentColor={siteConfig.accentColor}>
+                <SmartAnimatedText
+                  text={siteConfig.heroKicker}
+                  as="p"
+                  triggerOnMount
+                  accentColor={siteConfig.accentColor}
+                  delay={0.1}
+                  config={anims?.heroKicker}
+                  className="text-xs uppercase tracking-[0.28em] mb-4 text-[#C6A15B]"
+                />
+              </SmartMotionWrapper>
 
               <AnimatedHeadline
                 text={siteConfig.heroTitle}
@@ -196,17 +228,19 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
                 accentWordIndexes={heroAccentIndexes}
                 accentColor={siteConfig.accentColor}
                 delay={0.18}
+                animationConfig={anims?.heroTitle}
                 className="text-[clamp(2.4rem,4.8vw,4.35rem)] font-semibold leading-[1.06] tracking-tight text-white"
               />
 
-              <motion.p
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.62, ease: [0.16, 1, 0.3, 1] }}
+              <SmartAnimatedText
+                text={siteConfig.heroDescription}
+                as="p"
+                triggerOnMount
+                accentColor={siteConfig.accentColor}
+                delay={0.55}
+                config={anims?.heroDescription}
                 className="mt-5 text-base sm:text-lg text-[#E5E5E5] max-w-xl leading-relaxed"
-              >
-                {siteConfig.heroDescription}
-              </motion.p>
+              />
 
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
@@ -314,6 +348,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
                 text={siteConfig.fleetSectionTitle}
                 as="h2"
                 accentColor={siteConfig.accentColor}
+                animationConfig={anims?.fleetTitle}
                 className="text-3xl sm:text-5xl font-semibold text-white"
               />
             </div>
@@ -510,6 +545,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
               text={siteConfig.experienceTitle}
               as="h2"
               accentColor={siteConfig.accentColor}
+              animationConfig={anims?.experienceTitle}
               className="text-3xl sm:text-4xl font-semibold text-white leading-tight"
             />
             <p className="text-sm sm:text-base text-[#A7A7A7] mt-4 leading-relaxed">
@@ -561,6 +597,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
                 text={siteConfig.destinationsTitle}
                 as="h2"
                 accentColor={siteConfig.accentColor}
+                animationConfig={anims?.destinationsTitle}
                 className="text-3xl sm:text-4xl font-semibold text-white"
               />
             </div>
@@ -645,6 +682,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
                 text={siteConfig.whyChooseTitle}
                 as="h2"
                 accentColor={siteConfig.accentColor}
+                animationConfig={anims?.whyChooseTitle}
                 className="text-3xl sm:text-4xl font-semibold text-white mt-1"
               />
               <p className="text-xs sm:text-sm text-[#D0D0D0] mt-2 leading-relaxed">
@@ -695,6 +733,7 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
               text={siteConfig.reviewsTitle}
               as="h2"
               accentColor={siteConfig.accentColor}
+              animationConfig={anims?.reviewsTitle}
               className="text-3xl sm:text-4xl font-semibold text-white"
             />
           </div>
@@ -740,6 +779,168 @@ export const HomeSections: React.FC<HomeSectionsProps> = ({
           </div>
         </div>
       </section>
+
+      {/* CUSTOM ROOMS & SUITES ADDED IN WEBSITE STUDIO */}
+      {homeRooms.length > 0 && (
+        <section className="py-20 sm:py-24 bg-[#111419] border-t border-white/8">
+          <div className="max-w-7xl mx-auto px-5 sm:px-8">
+            <div className="max-w-2xl mb-12">
+              <p
+                style={{ color: siteConfig.accentColor }}
+                className="text-xs uppercase tracking-[0.24em] mb-2"
+              >
+                {siteConfig.roomsSectionKicker}
+              </p>
+              <AnimatedHeadline
+                text={siteConfig.roomsSectionTitle}
+                as="h2"
+                accentColor={siteConfig.accentColor}
+                animationConfig={anims?.roomsTitle}
+                className="text-3xl sm:text-4xl font-semibold text-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+              {homeRooms.map((room) => (
+                <SmartMotionWrapper
+                  key={room.id}
+                  config={room.animation}
+                  accentColor={siteConfig.accentColor}
+                  className="rounded-2xl bg-[#171A20] border border-white/10 overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#090B0E]">
+                      {room.videoUrl?.trim() ? (
+                        <VideoEmbedPlayer
+                          videoUrl={room.videoUrl}
+                          posterImage={room.image}
+                          title={room.title}
+                        />
+                      ) : (
+                        <img
+                          src={room.image || siteConfig.heroImage}
+                          alt={room.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="p-6">
+                      {room.subtitle && (
+                        <p
+                          style={{ color: siteConfig.accentColor }}
+                          className="text-[11px] uppercase tracking-[0.2em] mb-1.5"
+                        >
+                          {room.subtitle}
+                        </p>
+                      )}
+                      <SmartAnimatedText
+                        text={room.title}
+                        as="h3"
+                        accentColor={siteConfig.accentColor}
+                        config={room.animation}
+                        className="font-display text-2xl font-semibold text-white"
+                      />
+                      <p className="text-sm text-[#A7A7A7] mt-2.5 leading-relaxed">
+                        {room.description}
+                      </p>
+                    </div>
+                  </div>
+                  {room.ctaLabel && (
+                    <div className="px-6 pb-6">
+                      {room.ctaAction === 'whatsapp' ? (
+                        <a
+                          href={`https://wa.me/${whatsappClean}?text=${encodeURIComponent(
+                            `Hello ${siteConfig.brandName}, I am interested in ${room.title}.`
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ color: siteConfig.accentColor }}
+                          className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] hover:underline"
+                        >
+                          <span>{room.ctaLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (room.ctaAction === 'fleet') onNavigate('fleet');
+                            else if (room.ctaAction === 'contact') onNavigate('contact');
+                            else onReserveVehicle(vehicles[0]);
+                          }}
+                          style={{ color: siteConfig.accentColor }}
+                          className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] hover:underline cursor-pointer"
+                        >
+                          <span>{room.ctaLabel}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </SmartMotionWrapper>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* VIDEO SHOWCASE ADDED IN WEBSITE STUDIO */}
+      {showcaseVideos.length > 0 && (
+        <section className="py-20 sm:py-24 bg-[#090B0E] border-t border-white/8">
+          <div className="max-w-7xl mx-auto px-5 sm:px-8">
+            <div className="max-w-2xl mb-12">
+              <p
+                style={{ color: siteConfig.accentColor }}
+                className="text-xs uppercase tracking-[0.24em] mb-2"
+              >
+                {siteConfig.videosSectionKicker}
+              </p>
+              <AnimatedHeadline
+                text={siteConfig.videosSectionTitle}
+                as="h2"
+                accentColor={siteConfig.accentColor}
+                animationConfig={anims?.videosTitle}
+                className="text-3xl sm:text-4xl font-semibold text-white"
+              />
+            </div>
+
+            <div
+              className={`grid grid-cols-1 ${
+                showcaseVideos.length > 1 ? 'md:grid-cols-2' : ''
+              } gap-7`}
+            >
+              {showcaseVideos.map((vid) => (
+                <div
+                  key={vid.id}
+                  className="rounded-2xl bg-[#171A20] border border-white/10 overflow-hidden"
+                >
+                  <div className="aspect-video w-full bg-[#090B0E]">
+                    <VideoEmbedPlayer
+                      videoUrl={vid.videoUrl}
+                      posterImage={vid.posterImage}
+                      title={vid.title}
+                      autoplay={vid.autoplay}
+                      muted={vid.muted}
+                      loop={vid.loop}
+                    />
+                  </div>
+                  {(vid.title || vid.caption) && (
+                    <div className="p-5">
+                      {vid.title && <h3 className="font-display text-xl text-white">{vid.title}</h3>}
+                      {vid.caption && (
+                        <p className="text-xs text-[#A7A7A7] mt-1.5 leading-relaxed">
+                          {vid.caption}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 8. CONTACT US SECTION */}
       <section className="py-20 sm:py-24 bg-[#111419] border-t border-white/8">

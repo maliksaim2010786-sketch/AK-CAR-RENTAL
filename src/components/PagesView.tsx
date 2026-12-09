@@ -23,7 +23,9 @@ import type {
 import { AnimatedHeadline } from './AnimatedHeadline.tsx';
 import { BookingSearchPanel } from './BookingSearchPanel.tsx';
 import type { PageId } from './Navbar.tsx';
+import { SmartAnimatedText, SmartMotionWrapper } from './SmartMotion.tsx';
 import { VehicleCard } from './VehicleCard.tsx';
+import { VideoEmbedPlayer } from './VideoEmbedPlayer.tsx';
 
 interface PagesViewProps {
   page: Exclude<PageId, 'home' | 'admin'>;
@@ -43,6 +45,7 @@ interface PagesViewProps {
   onInspectVehicle: (v: Vehicle) => void;
   onReserveVehicle: (v: Vehicle) => void;
   onSelectDestination: (city: string) => void;
+  onNavigate?: (page: PageId) => void;
 }
 
 const CATEGORIES: Array<VehicleCategory | 'All'> = [
@@ -73,7 +76,10 @@ export const PagesView: React.FC<PagesViewProps> = ({
   onInspectVehicle,
   onReserveVehicle,
   onSelectDestination,
+  onNavigate,
 }) => {
+  const anims = siteConfig.animations;
+  const whatsappClean = siteConfig.whatsappNumber.replace(/[^\d]/g, '') || '923117518653';
   const [category, setCategory] = useState<VehicleCategory | 'All'>('All');
   const [contactForm, setContactForm] = useState({
     name: '',
@@ -142,6 +148,7 @@ export const PagesView: React.FC<PagesViewProps> = ({
           as="h1"
           triggerOnMount
           accentColor={siteConfig.accentColor}
+          animationConfig={anims?.fleetTitle}
           className="text-4xl sm:text-5xl font-semibold text-white"
         />
         <p className="text-sm sm:text-base text-[#A7A7A7] mt-3 max-w-2xl">
@@ -259,6 +266,7 @@ export const PagesView: React.FC<PagesViewProps> = ({
           as="h1"
           triggerOnMount
           accentColor={siteConfig.accentColor}
+          animationConfig={anims?.experienceTitle}
           className="text-4xl sm:text-5xl font-semibold text-white"
         />
         <p className="text-sm sm:text-base text-[#A7A7A7] mt-4 max-w-2xl leading-relaxed">
@@ -327,6 +335,113 @@ export const PagesView: React.FC<PagesViewProps> = ({
             );
           })}
         </div>
+
+        {(siteConfig.customRooms || []).filter(
+          (room) => room.placement === 'services' || room.placement === 'both'
+        ).length > 0 && (
+          <div className="mt-16 pt-12 border-t border-white/10">
+            <p
+              style={{ color: siteConfig.accentColor }}
+              className="text-xs uppercase tracking-[0.26em] mb-2"
+            >
+              {siteConfig.roomsSectionKicker}
+            </p>
+            <AnimatedHeadline
+              text={siteConfig.roomsSectionTitle}
+              as="h2"
+              accentColor={siteConfig.accentColor}
+              animationConfig={anims?.roomsTitle}
+              className="text-3xl sm:text-4xl font-semibold text-white mb-8"
+            />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {(siteConfig.customRooms || [])
+                .filter((room) => room.placement === 'services' || room.placement === 'both')
+                .map((room) => (
+                  <SmartMotionWrapper
+                    key={room.id}
+                    config={room.animation}
+                    accentColor={siteConfig.accentColor}
+                    className="rounded-2xl bg-[#171A20] border border-white/10 overflow-hidden flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="aspect-[16/9] w-full overflow-hidden bg-[#090B0E]">
+                        {room.videoUrl ? (
+                          <VideoEmbedPlayer
+                            videoUrl={room.videoUrl}
+                            posterImage={room.image}
+                            title={room.title}
+                            autoplay={false}
+                            muted
+                            loop
+                          />
+                        ) : (
+                          <img
+                            src={room.image || siteConfig.heroImage}
+                            alt={room.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="p-7">
+                        {room.subtitle && (
+                          <p
+                            style={{ color: siteConfig.accentColor }}
+                            className="text-[11px] uppercase tracking-[0.2em] mb-1.5"
+                          >
+                            {room.subtitle}
+                          </p>
+                        )}
+                        <SmartAnimatedText
+                          text={room.title}
+                          as="h3"
+                          accentColor={siteConfig.accentColor}
+                          config={room.animation}
+                          className="font-display text-2xl font-semibold text-white"
+                        />
+                        <p className="text-sm text-[#A7A7A7] mt-2.5 leading-relaxed">
+                          {room.description}
+                        </p>
+                      </div>
+                    </div>
+                    {room.ctaLabel && (
+                      <div className="px-7 pb-7">
+                        {room.ctaAction === 'whatsapp' ? (
+                          <a
+                            href={`https://wa.me/${whatsappClean}?text=${encodeURIComponent(
+                              `Hello ${siteConfig.brandName}, I am interested in ${room.title}.`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: siteConfig.accentColor }}
+                            className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] hover:underline"
+                          >
+                            <span>{room.ctaLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (room.ctaAction === 'fleet' && onNavigate) onNavigate('fleet');
+                              else if (room.ctaAction === 'contact' && onNavigate)
+                                onNavigate('contact');
+                              else onReserveVehicle(vehicles[0]);
+                            }}
+                            style={{ color: siteConfig.accentColor }}
+                            className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] hover:underline cursor-pointer"
+                          >
+                            <span>{room.ctaLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </SmartMotionWrapper>
+                ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -398,6 +513,7 @@ export const PagesView: React.FC<PagesViewProps> = ({
           as="h1"
           triggerOnMount
           accentColor={siteConfig.accentColor}
+          animationConfig={anims?.destinationsTitle}
           className="text-4xl sm:text-5xl font-semibold text-white"
         />
         <p className="text-sm sm:text-base text-[#A7A7A7] mt-4 max-w-2xl">

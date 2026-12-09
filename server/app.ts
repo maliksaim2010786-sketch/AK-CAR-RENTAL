@@ -542,6 +542,22 @@ export function createApiApp(): express.Express {
         }
       }
     }
+    if (Array.isArray(body.customRooms)) {
+      for (const rm of body.customRooms) {
+        if (rm.image && !isSafeMediaUrl(rm.image)) {
+          res.status(400).json({ error: 'Invalid custom room image URL.' });
+          return;
+        }
+      }
+    }
+    if (Array.isArray(body.videos)) {
+      for (const vid of body.videos) {
+        if (vid.posterImage && !isSafeMediaUrl(vid.posterImage)) {
+          res.status(400).json({ error: 'Invalid video poster image URL.' });
+          return;
+        }
+      }
+    }
     const updated = updateSiteConfig(body);
     res.json({ siteConfig: updated });
   });

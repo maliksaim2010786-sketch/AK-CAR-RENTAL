@@ -1,5 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
+import type { ElementAnimationConfig } from '../data/siteConfigDefault.ts';
+import { SmartAnimatedText } from './SmartMotion.tsx';
 
 interface AnimatedHeadlineProps {
   text: string;
@@ -9,6 +11,7 @@ interface AnimatedHeadlineProps {
   accentColor?: string;
   triggerOnMount?: boolean;
   delay?: number;
+  animationConfig?: ElementAnimationConfig;
 }
 
 export const AnimatedHeadline: React.FC<AnimatedHeadlineProps> = ({
@@ -19,7 +22,30 @@ export const AnimatedHeadline: React.FC<AnimatedHeadlineProps> = ({
   accentColor = '#C6A15B',
   triggerOnMount = false,
   delay = 0,
+  animationConfig,
 }) => {
+  const hasCustomAnim = Boolean(
+    animationConfig &&
+      (animationConfig.preset !== 'none' ||
+        animationConfig.animationUrl.trim() ||
+        animationConfig.applyToLetters)
+  );
+
+  if (hasCustomAnim) {
+    return (
+      <SmartAnimatedText
+        text={text}
+        as={as}
+        className={`font-display ${className}`}
+        accentWordIndexes={accentWordIndexes}
+        accentColor={accentColor}
+        triggerOnMount={triggerOnMount}
+        delay={delay}
+        config={animationConfig}
+      />
+    );
+  }
+
   const words = text.trim().split(/\s+/).filter(Boolean);
   const Tag = as;
   const wordStagger = Math.min(0.075, 0.45 / Math.max(words.length, 1));

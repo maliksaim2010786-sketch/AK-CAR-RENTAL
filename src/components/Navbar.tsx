@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { SiteConfig } from '../data/siteConfigDefault.ts';
 import type { CustomerUser } from '../types.ts';
 import { RoyalLogo } from './RoyalLogo.tsx';
+import { SmartMotionWrapper } from './SmartMotion.tsx';
 
 export type PageId =
   | 'home'
@@ -75,13 +76,19 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="text-left min-w-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C6A15B] rounded"
             aria-label={`${siteConfig.brandName} Home`}
           >
-            <RoyalLogo
-              size="md"
-              brandName={siteConfig.brandName}
-              logoUrl={siteConfig.logoUrl}
-              showLogoText={siteConfig.showLogoText}
+            <SmartMotionWrapper
+              config={siteConfig.animations?.logo}
               accentColor={siteConfig.accentColor}
-            />
+              inline
+            >
+              <RoyalLogo
+                size="md"
+                brandName={siteConfig.brandName}
+                logoUrl={siteConfig.logoUrl}
+                showLogoText={siteConfig.showLogoText}
+                accentColor={siteConfig.accentColor}
+              />
+            </SmartMotionWrapper>
           </button>
 
           <nav

@@ -26,6 +26,7 @@
         "Privacy Glass"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi",
@@ -66,6 +67,7 @@
         "Crystal Headlamps"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi"
@@ -106,6 +108,7 @@
         "Bang & Olufsen 3D"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi",
@@ -147,6 +150,7 @@
         "All-Wheel Steering"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi",
@@ -187,6 +191,7 @@
         "360° Terrain Monitor"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi",
@@ -231,6 +236,7 @@
         "Rear Sunshade"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi",
@@ -273,6 +279,7 @@
         "Side-Exit Performance Exhaust"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi"
@@ -310,6 +317,7 @@
         "Chilled Refreshment Console"
       ],
       "locations": [
+        "Faisalabad",
         "Islamabad",
         "Lahore",
         "Karachi",
@@ -323,6 +331,270 @@
       ],
       "status": "available",
       "featured": false
+    },
+    {
+      "id": "veh-fortuner-legender",
+      "name": "Toyota Fortuner Legender 2.8",
+      "brand": "Toyota",
+      "modelYear": 2025,
+      "category": "SUV",
+      "image": "/src/assets/images/fleet_fortuner_legender_1796816437083.jpg",
+      "dailyRatePkr": 32000,
+      "monthlyRatePkr": 680000,
+      "chauffeurFeePerDayPkr": 4500,
+      "transmission": "6-Speed Sequential Automatic",
+      "fuelType": "2.8L Turbo Diesel",
+      "seats": 7,
+      "engine": "2.8L 1GD-FTV Diesel",
+      "horsepower": "201 hp",
+      "luggage": 4,
+      "color": "Pearl White / Black Roof",
+      "description": "Pakistan’s flagship executive 4x4 SUV built for motorway convoys, VIP wedding processions, and northern mountain ascents to Murree, Naran, and Hunza.",
+      "features": [
+        "4x4 Sigma Terrain Drive",
+        "Dual-Tone Leather Interior",
+        "360° Camera & Parking Sensors",
+        "Kick-Sensor Power Tailgate",
+        "Dual-Zone Climate Control"
+      ],
+      "locations": [
+        "Faisalabad",
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Murree & Northern Areas",
+        "Peshawar",
+        "Multan"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-civic-rs",
+      "name": "Honda Civic RS Turbo",
+      "brand": "Honda",
+      "modelYear": 2025,
+      "category": "Executive",
+      "image": "/src/assets/images/fleet_civic_rs_1796816437151.jpg",
+      "dailyRatePkr": 18000,
+      "monthlyRatePkr": 390000,
+      "chauffeurFeePerDayPkr": 3500,
+      "transmission": "LL-CVT with Paddle Shifters",
+      "fuelType": "1.5L VTEC Turbo Petrol",
+      "seats": 5,
+      "engine": "1.5L DOHC VTEC Turbo",
+      "horsepower": "176 hp",
+      "luggage": 3,
+      "color": "Crystal Black Pearl",
+      "description": "11th-generation Pakistani Civic RS featuring Honda Sensing safety suite, sporty black alloy trim, and refined motorway performance on M-2 and M-4.",
+      "features": [
+        "Honda Sensing Safety Suite",
+        "Paddle Shifters & Sport Mode",
+        "Apple CarPlay & Navigation",
+        "Sunroof & Leather Trim",
+        "Walk-Away Auto Lock"
+      ],
+      "locations": [
+        "Faisalabad",
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Multan",
+        "Peshawar"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-corolla-grande",
+      "name": "Toyota Corolla Altis Grande 1.8",
+      "brand": "Toyota",
+      "modelYear": 2025,
+      "category": "Executive",
+      "image": "/src/assets/images/fleet_corolla_grande_1796816436445.jpg",
+      "dailyRatePkr": 12500,
+      "monthlyRatePkr": 275000,
+      "chauffeurFeePerDayPkr": 3000,
+      "transmission": "7-Speed Super CVT-i",
+      "fuelType": "1.8L Dual VVT-i Petrol",
+      "seats": 5,
+      "engine": "1.8L 4-Cylinder",
+      "horsepower": "138 hp",
+      "luggage": 3,
+      "color": "Super White",
+      "description": "Pakistan’s trusted executive sedan combining beige leather comfort, electric sunroof, and reliable suspension for corporate travel and intercity family trips.",
+      "features": [
+        "Electric Sunroof",
+        "Cruise Control",
+        "Beige Leather Interior",
+        "Push-Start Smart Entry",
+        "Rear AC Comfort"
+      ],
+      "locations": [
+        "Faisalabad",
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Multan",
+        "Peshawar"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-kia-sportage-awd",
+      "name": "Kia Sportage AWD Black Edition",
+      "brand": "Kia",
+      "modelYear": 2024,
+      "category": "SUV",
+      "image": "/src/assets/images/fleet_kia_sportage_1796816437306.jpg",
+      "dailyRatePkr": 16500,
+      "monthlyRatePkr": 360000,
+      "chauffeurFeePerDayPkr": 3500,
+      "transmission": "6-Speed Automatic AWD",
+      "fuelType": "2.0L MPI Petrol",
+      "seats": 5,
+      "engine": "2.0L Inline-4",
+      "horsepower": "155 hp",
+      "luggage": 4,
+      "color": "Panthera Metal",
+      "description": "Panoramic sunroof crossover SUV tailored for smooth urban commutes, highway cruising, and comfortable weekend escapes toward Islamabad and Murree.",
+      "features": [
+        "Panoramic Glass Sunroof",
+        "Dynamax All-Wheel Drive",
+        "Power Tailgate & Cruise",
+        "8-Inch Infotainment Display",
+        "Dual-Zone Climate Control"
+      ],
+      "locations": [
+        "Faisalabad",
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Murree & Northern Areas",
+        "Multan"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-toyota-yaris",
+      "name": "Toyota Yaris ATIV X 1.5",
+      "brand": "Toyota",
+      "modelYear": 2025,
+      "category": "Executive",
+      "image": "/src/assets/images/fleet_toyota_yaris_1796816437632.jpg",
+      "dailyRatePkr": 9500,
+      "monthlyRatePkr": 210000,
+      "chauffeurFeePerDayPkr": 2500,
+      "transmission": "CVT Automatic",
+      "fuelType": "1.5L Dual VVT-i Petrol",
+      "seats": 5,
+      "engine": "1.5L 2NR-FE",
+      "horsepower": "106 hp",
+      "luggage": 3,
+      "color": "Pearl White",
+      "description": "Economical, smooth Pakistani daily sedan ideal for business errands, airport transfers, and effortless motorway journeys between Faisalabad, Lahore, and Islamabad.",
+      "features": [
+        "Digital Climate Control",
+        "Push Start & Smart Entry",
+        "Eco Driving Mode",
+        "LED Projector Headlamps",
+        "Reverse Parking Camera"
+      ],
+      "locations": [
+        "Faisalabad",
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Multan",
+        "Peshawar"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Airport Transfer",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
+    },
+    {
+      "id": "veh-suzuki-alto-vxl",
+      "name": "Suzuki Alto VXL AGS",
+      "brand": "Suzuki",
+      "modelYear": 2025,
+      "category": "Executive",
+      "image": "/src/assets/images/fleet_suzuki_alto_1796816437549.jpg",
+      "dailyRatePkr": 6000,
+      "monthlyRatePkr": 135000,
+      "chauffeurFeePerDayPkr": 2500,
+      "transmission": "Auto Gear Shift (AGS)",
+      "fuelType": "660cc Petrol",
+      "seats": 4,
+      "engine": "658cc R-Series",
+      "horsepower": "39 hp",
+      "luggage": 2,
+      "color": "Silky Silver",
+      "description": "Pakistan’s most fuel-efficient automatic compact hatchback, ideal for daily city errands, solo business visits, and affordable self-drive rentals.",
+      "features": [
+        "Automatic Gear Shift (AGS)",
+        "Dual Airbags & ABS",
+        "High Fuel Economy",
+        "Retractable Power Mirrors",
+        "Touchscreen Bluetooth Audio"
+      ],
+      "locations": [
+        "Faisalabad",
+        "Islamabad",
+        "Lahore",
+        "Karachi",
+        "Rawalpindi",
+        "Multan",
+        "Peshawar"
+      ],
+      "rentalTypes": [
+        "Self Drive",
+        "With Driver",
+        "Daily Rental",
+        "Monthly Rental"
+      ],
+      "status": "available",
+      "featured": true
     }
   ],
   "bookings": [
@@ -652,5 +924,6 @@
         "phone": "+92 300 111 7692"
       }
     ]
-  }
+  },
+  "sessionSecret": "c32d5b270ee4dd33e257d4b58c994061d81e09ce83a99da32767ba32eec968bd"
 }

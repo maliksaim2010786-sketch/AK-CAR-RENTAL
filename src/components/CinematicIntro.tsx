@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import type { ElementAnimationConfig } from '../data/siteConfigDefault.ts';
 import { RoyalLogo } from './RoyalLogo.tsx';
+import { SmartMotionWrapper } from './SmartMotion.tsx';
 
 interface CinematicIntroProps {
   brandName?: string;
   tagline?: string;
   logoUrl?: string;
   accentColor?: string;
+  logoAnimation?: ElementAnimationConfig;
   onComplete: () => void;
 }
 
@@ -15,6 +18,7 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
   tagline = 'YOUR JOURNEY. OUR PRIORITY.',
   logoUrl = '',
   accentColor = '#C6A15B',
+  logoAnimation,
   onComplete,
 }) => {
   const [visible, setVisible] = useState(true);
@@ -91,13 +95,15 @@ export const CinematicIntro: React.FC<CinematicIntroProps> = ({
               transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
               className="mb-6 drop-shadow-[0_12px_32px_rgba(0,0,0,0.6)]"
             >
-              <RoyalLogo
-                size="lg"
-                showWordmark={false}
-                logoUrl={logoUrl}
-                brandName={brandName}
-                accentColor={accentColor}
-              />
+              <SmartMotionWrapper config={logoAnimation} accentColor={accentColor} inline>
+                <RoyalLogo
+                  size="lg"
+                  showWordmark={false}
+                  logoUrl={logoUrl}
+                  brandName={brandName}
+                  accentColor={accentColor}
+                />
+              </SmartMotionWrapper>
             </motion.div>
 
             {useSingleWordLetterReveal ? (

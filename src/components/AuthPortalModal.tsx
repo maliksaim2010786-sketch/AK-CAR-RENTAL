@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, KeyRound, Search, ShieldCheck, User, X } from 'lucide-react';
+import type { User as FirebaseUser } from 'firebase/auth';
+import { CheckCircle2, Cloud, KeyRound, Search, ShieldCheck, User, X } from 'lucide-react';
 import { motion } from 'motion/react';
+import { signInAdminWithGoogle } from '../firebase.ts';
 import { formatDisplayDate, formatMoney } from '../lib/format.ts';
 import type { Booking, CurrencyCode, CustomerUser } from '../types.ts';
 
@@ -11,10 +13,12 @@ interface AuthPortalModalProps {
   currentUser: CustomerUser | null;
   authToken: string | null;
   isAdmin: boolean;
+  hasCloudAdmin?: boolean;
   onClose: () => void;
   onCustomerAuthenticated: (token: string, user: CustomerUser, bookings: Booking[]) => void;
   onCustomerLogout: () => void;
   onAdminAuthenticated: (token: string) => void;
+  onCloudAdminAuthenticated?: (user: FirebaseUser) => void;
   onOpenAdminDashboard: () => void;
 }
 
@@ -25,10 +29,12 @@ export const AuthPortalModal: React.FC<AuthPortalModalProps> = ({
   currentUser,
   authToken,
   isAdmin,
+  hasCloudAdmin = false,
   onClose,
   onCustomerAuthenticated,
   onCustomerLogout,
   onAdminAuthenticated,
+  onCloudAdminAuthenticated,
   onOpenAdminDashboard,
 }) => {
   const [tab, setTab] = useState<'account' | 'track' | 'admin'>(initialTab);
@@ -206,6 +212,23 @@ export const AuthPortalModal: React.FC<AuthPortalModalProps> = ({
       onOpenAdminDashboard();
     } catch {
       setAdminError('Network error while verifying administrator access.');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
+
+  const handleGoogleAdminSignIn = async () => {
+    setAdminError(null);
+    setAdminLoading(true);
+    try {
+      const user = await signInAdminWithGoogle();
+      onCloudAdminAuthenticated?.(user);
+      onClose();
+      onOpenAdminDashboard();
+    } catch (err) {
+      setAdminError(
+        err instanceof Error ? err.message : 'Google Cloud Sync sign-in failed.'
+      );
     } finally {
       setAdminLoading(false);
     }
@@ -536,64 +559,96 @@ export const AuthPortalModal: React.FC<AuthPortalModalProps> = ({
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleAdminSubmit} className="space-y-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[#C6A15B]/15 border border-[#C6A15B]/40 flex items-center justify-center text-[#C6A15B] shrink-0">
-                      <KeyRound className="w-5 h-5" />
+                <div className="space-y-5">
+                  <div className="p-4 rounded-xl bg-[#090B0E] border border-[#C6A15B]/35 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-[#C6A15B]/15 border border-[#C6A15B]/40 flex items-center justify-center text-[#C6A15B] shrink-0">
+                        <Cloud className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-display text-lg text-white">
+                          Live Cloud Sync (AI Studio + Vercel)
+                        </h3>
+                        <p className="text-xs text-[#A7A7A7] mt-0.5 leading-relaxed">
+                          Sign in with your Google owner account so edits publish instantly to both
+                          AI Studio and your Vercel link without redeploying.
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-display text-2xl text-white">
-                        {adminStatus?.needsSetup
-                          ? 'Initialize Website Studio'
-                          : 'Website Studio & Admin Login'}
-                      </h3>
-                      <p className="text-xs text-[#A7A7A7] mt-1">
-                        {adminStatus?.needsSetup
-                          ? 'First-run setup: set and confirm your owner studio passcode to lock and unlock full website & fleet editing.'
-                          : 'Enter your studio passcode to edit the entire website, vehicle fleet, bookings, and concierge desk.'}
-                      </p>
-                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleGoogleAdminSignIn}
+                      disabled={adminLoading}
+                      className="w-full py-3 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase tracking-[0.14em] transition-colors cursor-pointer"
+                    >
+                      {hasCloudAdmin
+                        ? 'Cloud Sync Connected — Open Studio'
+                        : adminLoading
+                          ? 'Connecting...'
+                          : 'Continue with Google (Live Sync)'}
+                    </button>
                   </div>
 
-                  <div className="space-y-3">
-                    <input
-                      type="password"
-                      placeholder={
-                        adminStatus?.needsSetup
-                          ? 'Set Studio Passcode (min 6 chars)'
-                          : 'Enter Studio Passcode'
-                      }
-                      value={adminPasscode}
-                      onChange={(e) => setAdminPasscode(e.target.value)}
-                      className="w-full h-11 px-3.5 rounded-lg bg-[#090B0E] border border-white/12 text-sm text-white focus:border-[#C6A15B] focus:outline-none"
-                      required
-                    />
-                    {adminStatus?.needsSetup && (
+                  <form onSubmit={handleAdminSubmit} className="space-y-4 pt-2 border-t border-white/10">
+                    <div className="flex items-start gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-white/5 border border-white/15 flex items-center justify-center text-[#C6A15B] shrink-0">
+                        <KeyRound className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="font-display text-lg text-white">
+                          {adminStatus?.needsSetup
+                            ? 'Or Set Studio Passcode'
+                            : 'Or Unlock with Studio Passcode'}
+                        </h4>
+                        <p className="text-xs text-[#A7A7A7] mt-0.5">
+                          {adminStatus?.needsSetup
+                            ? 'First-run setup: choose your local studio passcode.'
+                            : 'Enter your studio passcode for bookings, fleet, and site editing.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
                       <input
                         type="password"
-                        placeholder="Confirm Studio Passcode"
-                        value={adminConfirmPasscode}
-                        onChange={(e) => setAdminConfirmPasscode(e.target.value)}
+                        placeholder={
+                          adminStatus?.needsSetup
+                            ? 'Set Studio Passcode (min 6 chars)'
+                            : 'Enter Studio Passcode'
+                        }
+                        value={adminPasscode}
+                        onChange={(e) => setAdminPasscode(e.target.value)}
                         className="w-full h-11 px-3.5 rounded-lg bg-[#090B0E] border border-white/12 text-sm text-white focus:border-[#C6A15B] focus:outline-none"
                         required
                       />
-                    )}
-                  </div>
+                      {adminStatus?.needsSetup && (
+                        <input
+                          type="password"
+                          placeholder="Confirm Studio Passcode"
+                          value={adminConfirmPasscode}
+                          onChange={(e) => setAdminConfirmPasscode(e.target.value)}
+                          className="w-full h-11 px-3.5 rounded-lg bg-[#090B0E] border border-white/12 text-sm text-white focus:border-[#C6A15B] focus:outline-none"
+                          required
+                        />
+                      )}
+                    </div>
 
-                  {adminError && <p className="text-xs text-rose-400">{adminError}</p>}
+                    {adminError && <p className="text-xs text-rose-400 leading-relaxed">{adminError}</p>}
 
-                  <button
-                    type="submit"
-                    disabled={adminLoading}
-                    className="w-full py-3.5 rounded-lg bg-[#C6A15B] hover:bg-[#DEC084] text-[#090B0E] text-xs font-bold uppercase tracking-[0.16em] transition-colors cursor-pointer"
-                  >
-                    {adminLoading
-                      ? 'Verifying...'
-                      : adminStatus?.needsSetup
-                        ? 'Save Passcode & Open Website Studio'
-                        : 'Unlock Website Studio'}
-                  </button>
-                </form>
+                    <button
+                      type="submit"
+                      disabled={adminLoading}
+                      className="w-full py-3 rounded-lg border border-white/20 hover:border-[#C6A15B] text-white text-xs font-bold uppercase tracking-[0.16em] transition-colors cursor-pointer"
+                    >
+                      {adminLoading
+                        ? 'Verifying...'
+                        : adminStatus?.needsSetup
+                          ? 'Save Passcode & Open Studio'
+                          : 'Unlock with Passcode'}
+                    </button>
+                  </form>
+                </div>
               )}
             </div>
           )}

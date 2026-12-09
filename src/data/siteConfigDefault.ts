@@ -35,6 +35,73 @@ export interface SiteBranchHub {
   phone: string;
 }
 
+export type AnimationPreset =
+  | 'none'
+  | 'letter-wave'
+  | 'gold-shimmer'
+  | 'float-3d'
+  | 'cinematic-zoom'
+  | 'glow-pulse'
+  | 'slide-sweep'
+  | 'kinetic-tilt';
+
+export type AnimationSpeed = 'slow' | 'normal' | 'fast';
+
+export interface ElementAnimationConfig {
+  preset: AnimationPreset;
+  animationUrl: string;
+  speed: AnimationSpeed;
+  applyToLetters: boolean;
+  stripSourceWords: boolean;
+}
+
+export type SiteAnimationTarget =
+  | 'page'
+  | 'logo'
+  | 'heroKicker'
+  | 'heroTitle'
+  | 'heroDescription'
+  | 'fleetTitle'
+  | 'experienceTitle'
+  | 'destinationsTitle'
+  | 'whyChooseTitle'
+  | 'reviewsTitle'
+  | 'videosTitle'
+  | 'roomsTitle';
+
+export interface SiteCustomRoom {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  image: string;
+  videoUrl: string;
+  ctaLabel: string;
+  ctaAction: 'booking' | 'fleet' | 'contact' | 'whatsapp';
+  placement: 'home' | 'services' | 'both';
+  animation: ElementAnimationConfig;
+}
+
+export interface SiteVideoItem {
+  id: string;
+  title: string;
+  caption: string;
+  videoUrl: string;
+  posterImage: string;
+  autoplay: boolean;
+  muted: boolean;
+  loop: boolean;
+  placement: 'showcase' | 'hero';
+}
+
+export const DEFAULT_ELEMENT_ANIMATION: ElementAnimationConfig = {
+  preset: 'none',
+  animationUrl: '',
+  speed: 'normal',
+  applyToLetters: false,
+  stripSourceWords: true,
+};
+
 export interface SiteConfig {
   brandName: string;
   tagline: string;
@@ -98,6 +165,16 @@ export interface SiteConfig {
 
   services: SiteServiceItem[];
   branches: SiteBranchHub[];
+
+  roomsSectionKicker: string;
+  roomsSectionTitle: string;
+  customRooms: SiteCustomRoom[];
+
+  videosSectionKicker: string;
+  videosSectionTitle: string;
+  videos: SiteVideoItem[];
+
+  animations: Record<SiteAnimationTarget, ElementAnimationConfig>;
 }
 
 export const STUDIO_IMAGE_OPTIONS: Array<{ label: string; url: string }> = [
@@ -148,6 +225,30 @@ export const STUDIO_IMAGE_OPTIONS: Array<{ label: string; url: string }> = [
   {
     label: 'Karachi Clifton Seafront',
     url: '/src/assets/images/dest_karachi_clifton_1796215425472.jpg',
+  },
+  {
+    label: 'Toyota Fortuner Legender 2.8',
+    url: '/src/assets/images/fleet_fortuner_legender_1796816437083.jpg',
+  },
+  {
+    label: 'Honda Civic RS Turbo',
+    url: '/src/assets/images/fleet_civic_rs_1796816437151.jpg',
+  },
+  {
+    label: 'Toyota Corolla Altis Grande 1.8',
+    url: '/src/assets/images/fleet_corolla_grande_1796816436445.jpg',
+  },
+  {
+    label: 'Kia Sportage AWD',
+    url: '/src/assets/images/fleet_kia_sportage_1796816437306.jpg',
+  },
+  {
+    label: 'Toyota Yaris ATIV X',
+    url: '/src/assets/images/fleet_toyota_yaris_1796816437632.jpg',
+  },
+  {
+    label: 'Suzuki Alto VXL AGS',
+    url: '/src/assets/images/fleet_suzuki_alto_1796816437549.jpg',
   },
   {
     label: 'Hunza & Northern Peaks',
@@ -409,4 +510,27 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
       phone: '+92 300 111 7692',
     },
   ],
+
+  roomsSectionKicker: 'Curated Lounges & Spaces',
+  roomsSectionTitle: 'Private Rooms & Executive Suites',
+  customRooms: [],
+
+  videosSectionKicker: 'Cinema Showcase',
+  videosSectionTitle: 'Fleet in Motion',
+  videos: [],
+
+  animations: {
+    page: { ...DEFAULT_ELEMENT_ANIMATION },
+    logo: { ...DEFAULT_ELEMENT_ANIMATION },
+    heroKicker: { ...DEFAULT_ELEMENT_ANIMATION },
+    heroTitle: { ...DEFAULT_ELEMENT_ANIMATION, applyToLetters: false },
+    heroDescription: { ...DEFAULT_ELEMENT_ANIMATION },
+    fleetTitle: { ...DEFAULT_ELEMENT_ANIMATION },
+    experienceTitle: { ...DEFAULT_ELEMENT_ANIMATION },
+    destinationsTitle: { ...DEFAULT_ELEMENT_ANIMATION },
+    whyChooseTitle: { ...DEFAULT_ELEMENT_ANIMATION },
+    reviewsTitle: { ...DEFAULT_ELEMENT_ANIMATION },
+    videosTitle: { ...DEFAULT_ELEMENT_ANIMATION },
+    roomsTitle: { ...DEFAULT_ELEMENT_ANIMATION },
+  },
 };

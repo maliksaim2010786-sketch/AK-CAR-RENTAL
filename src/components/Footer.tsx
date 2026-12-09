@@ -2,6 +2,7 @@ import React from 'react';
 import type { SiteConfig } from '../data/siteConfigDefault.ts';
 import type { PageId } from './Navbar.tsx';
 import { RoyalLogo } from './RoyalLogo.tsx';
+import { SmartMotionWrapper } from './SmartMotion.tsx';
 
 interface FooterProps {
   siteConfig: SiteConfig;
@@ -23,13 +24,19 @@ export const Footer: React.FC<FooterProps> = ({
       <div className="max-w-7xl mx-auto px-5 sm:px-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-white/10">
           <div className="md:col-span-5">
-            <RoyalLogo
-              size="md"
-              brandName={siteConfig.brandName}
-              logoUrl={siteConfig.logoUrl}
-              showLogoText={siteConfig.showLogoText}
+            <SmartMotionWrapper
+              config={siteConfig.animations?.logo}
               accentColor={siteConfig.accentColor}
-            />
+              inline
+            >
+              <RoyalLogo
+                size="md"
+                brandName={siteConfig.brandName}
+                logoUrl={siteConfig.logoUrl}
+                showLogoText={siteConfig.showLogoText}
+                accentColor={siteConfig.accentColor}
+              />
+            </SmartMotionWrapper>
             <p
               className="mt-4 text-xs uppercase tracking-[0.24em]"
               style={{ color: siteConfig.accentColor }}
