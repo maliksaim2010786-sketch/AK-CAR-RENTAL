@@ -54,8 +54,40 @@ export default function App() {
   const [activePage, setActivePage] = useState<PageId>('home');
   const [currency, setCurrency] = useState<CurrencyCode>('PKR');
 
-  const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
-  const [vehicles, setVehicles] = useState<Vehicle[]>(SEED_VEHICLES);
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>(() => {
+    try {
+      const cached = localStorage.getItem('royal_drive_site_config_v3');
+      if (cached) {
+        const parsed = JSON.parse(cached) as Partial<SiteConfig>;
+        return mergeSiteConfigWithDefaults(parsed);
+      }
+    } catch {}
+    return DEFAULT_SITE_CONFIG;
+  });
+
+  const [vehicles, setVehicles] = useState<Vehicle[]>(() => {
+    try {
+      const cached = localStorage.getItem('royal_drive_vehicles_v3');
+      if (cached) {
+        const parsed = JSON.parse(cached) as Vehicle[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return SEED_VEHICLES;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('royal_drive_site_config_v3', JSON.stringify(siteConfig));
+    } catch {}
+  }, [siteConfig]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('royal_drive_vehicles_v3', JSON.stringify(vehicles));
+    } catch {}
+  }, [vehicles]);
+
   const [locations, setLocations] = useState<string[]>(PAKISTAN_LOCATIONS);
   const [rentalTypes, setRentalTypes] = useState<RentalType[]>(RENTAL_TYPES);
 

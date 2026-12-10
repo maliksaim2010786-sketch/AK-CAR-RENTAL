@@ -549,6 +549,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     onSiteConfigChanged(normalizedDraft);
 
     try {
+      let activeCloudSync = hasCloudSync;
+      if (!activeCloudSync) {
+        try {
+          await handleConnectCloudSync();
+          activeCloudSync = isVerifiedAdminUser(firebaseAdminUser);
+        } catch {
+          // If Google popup was cancelled or errored, proceed with local save but warn
+        }
+      }
+
       const localTask = adminToken
         ? fetch('/api/admin/site-config', {
             method: 'PATCH',
@@ -565,21 +575,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             .catch(() => ({ ok: false, data: { error: 'Local server unavailable.' } }))
         : Promise.resolve(null);
 
-      const cloudTask = hasCloudSync
+      const cloudTask = activeCloudSync
         ? publishSiteConfigToCloud(normalizedDraft)
         : Promise.resolve();
 
       const [localResult] = await Promise.all([localTask, cloudTask]);
 
-      if (localResult && !localResult.ok && !hasCloudSync) {
+      if (localResult && !localResult.ok && !activeCloudSync) {
         setError(localResult.data.error || 'Failed to publish website changes.');
         return;
       }
 
       showToast(
-        hasCloudSync
-          ? 'Published live to Cloud in real time — Vercel updated immediately!'
-          : 'Saved locally only. Click "Connect & Push to Vercel" below to send live to Vercel.'
+        activeCloudSync
+          ? 'Published live to Cloud & Vercel in real time!'
+          : 'Saved locally. Please connect Google Cloud Sync above to push live to Vercel.'
       );
     } catch (err) {
       setError(
