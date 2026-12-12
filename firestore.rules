@@ -160,7 +160,7 @@ service cloud.firestore {
       && data.videos is list && data.videos.size() <= 10
       && (data.videos.size() == 0 || data.videos[0] is map)
       && data.animations is map
-      && data.updatedAt == request.time
+      && data.updatedAt is timestamp
       && data.updatedByUid == request.auth.uid
       && isValidId(data.updatedByUid);
     }
@@ -209,7 +209,7 @@ service cloud.firestore {
       && data.rentalTypes[0] is string
       && data.status in ['available', 'maintenance']
       && data.featured is bool
-      && data.updatedAt == request.time;
+      && data.updatedAt is timestamp;
     }
 
     match /siteConfig/{configId} {
